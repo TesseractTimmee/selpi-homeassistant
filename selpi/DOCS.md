@@ -141,3 +141,23 @@ To keep the integration's device (and its entities) and your config backups when
 install (e.g. a local copy), put the old install's `install_id`, `api_token` and `backups/` into
 `/share/selpi-migrate/` before the first start. The app imports them once and renames the folder to
 `selpi-migrate.imported-<date>`. Stop the old install first, so only one thing talks to the SP PRO.
+
+## Service commands (Service page)
+
+The **Service** page runs the SP PRO service-tab actions — momentary register writes that need no unlock or
+passcode: energy/hours counter resets, the **Managed-AC-Solar (Kaco / Fronius) link-error reset**, **DC shunt
+zero** (aborts if current is flowing), **set-SoC** (refused on a managed BMS), **equalise**, **fan test**, and
+**set-time**. Each is per-unit on a multi-unit system (it writes the selected unit).
+
+These are **enabled by default** (`allow_service_commands`, on) — a confirm dialog guards each Run. Turn it off to
+hide/disable them. The sensitive actions have their own options, **off by default**:
+
+- `allow_installer_writes` — makes installer-only settings (AS4777 grid-protection, Volt-Var, AcSolar tuning)
+  writable on the Configuration page. These carry DNSP/CEC compliance implications.
+- `allow_factory_writes` — makes factory calibration settings writable.
+- `allow_set_passcode` — allow setting the service passcode.
+- `allow_commissioning` — allow phase/role (topology) assignment on a multi-unit system.
+
+⚠️ Everything here writes to the live inverter. The `set-passcode`, `commissioning` and `set-SoC` value encodings
+are decoded from SP LINK but **not yet hardware-verified** — enable those deliberately. The counter/link resets
+are unambiguous. selpi always re-addresses + restores the primary on a multi-unit write.

@@ -1,5 +1,5 @@
 name: Selectronic SP PRO
-version: "1.0.0"
+version: "1.1.0"
 slug: selpi
 description: Selectronic SP PRO - live values, settings, config backups and log downloads (local, no vendor app required)
 url: https://github.com/TesseractTimmee/selpi-homeassistant
@@ -41,6 +41,11 @@ options:
   clock_sync: false
   clock_max_drift: 10
   allow_config_writes: false
+  allow_service_commands: true
+  allow_installer_writes: false
+  allow_factory_writes: false
+  allow_set_passcode: false
+  allow_commissioning: false
   log_level: info
   proxy: false
   proxy_allowed: []
@@ -64,6 +69,11 @@ schema:
   cache_ttl: int(0,86400)?
   stale_grace: int(0,86400)?
   allow_config_writes: bool
+  allow_service_commands: bool
+  allow_installer_writes: bool
+  allow_factory_writes: bool
+  allow_set_passcode: bool
+  allow_commissioning: bool
   log_level: list(debug|info|warning)
   proxy: bool
   proxy_allowed:

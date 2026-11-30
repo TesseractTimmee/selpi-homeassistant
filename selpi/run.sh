@@ -23,6 +23,11 @@ export SELPI_BACKUP_KEEP="$(bashio::config 'backup_keep')"
 export SELPI_CLOCK_SYNC="$(bashio::config 'clock_sync')"
 export SELPI_CLOCK_MAX_DRIFT="$(bashio::config 'clock_max_drift')"
 export SELPI_ALLOW_CONFIG_WRITES="$(bashio::config 'allow_config_writes')"
+export SELPI_ALLOW_SERVICE_COMMANDS="$(bashio::config 'allow_service_commands')"
+export SELPI_ALLOW_INSTALLER_WRITES="$(bashio::config 'allow_installer_writes')"
+export SELPI_ALLOW_FACTORY_WRITES="$(bashio::config 'allow_factory_writes')"
+export SELPI_ALLOW_SET_PASSCODE="$(bashio::config 'allow_set_passcode')"
+export SELPI_ALLOW_COMMISSIONING="$(bashio::config 'allow_commissioning')"
 export SELPI_LOG_LEVEL="$(bashio::config 'log_level')"
 export SELPI_DATA_DIR=/data
 # Caching (optional; default by connection: Select.Live caches, a direct link reads fresh). Only export when set
