@@ -159,5 +159,5 @@ hide/disable them. The sensitive actions have their own options, **off by defaul
 - `allow_commissioning` — allow phase/role (topology) assignment on a multi-unit system.
 
 ⚠️ Everything here writes to the live inverter. The `set-passcode`, `commissioning` and `set-SoC` value encodings
-are decoded from SP LINK but **not yet hardware-verified** — enable those deliberately. The counter/link resets
+are **not yet hardware-verified** — enable those deliberately. The counter/link resets
 are unambiguous. selpi always re-addresses + restores the primary on a multi-unit write.
