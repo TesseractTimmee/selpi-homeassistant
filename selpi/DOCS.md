@@ -29,11 +29,15 @@ something else (SP LINK, or the installer via Select.Live) is already downloadin
   serial port runs at 57600).
 
 ## Configuration writes
-**Read-only in this release.** Writes are implemented and tested against a simulator but not yet validated on
-real hardware, so this build *shows* the configuration but does not change it — the Configuration page is a
-viewer and `allow_config_writes` has no effect yet. A later release enables writes once validated on an SP PRO.
+**Writes are enabled** — validated on hardware (30 Nov 2026; every setting encoding round-tripped on a real
+SP PRO, and wrong-passcode / out-of-range writes are refused). They are **off by default**: set
+`allow_config_writes: true` to turn them on. ⚠️ **This writes to the live inverter that runs your power
+system.** selpi saves a full backup first and reads back every change, but review each change before you
+enable writes. **Installer-only settings** (AS4777 grid-protection / Volt-Var / Volt-Watt / Region) and
+**factory-mode** (Selectronic calibration) settings are **always read-only** — selpi refuses to write them
+whatever the options are set to. Multi-unit per-inverter and factory writes are not offered.
 
-When enabled, writes will work like this (off by default; `allow_config_writes: true` turns them on):
+With `allow_config_writes: true`, writes work like this:
 
 - each change is checked against SP LINK's own rules and send-checks (e.g. one function per input, voltage
   limits in order, frequency changes only in IDLE) and SP LINK's ranges, and is refused on an error unless you
