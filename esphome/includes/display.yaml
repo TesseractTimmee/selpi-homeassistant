@@ -2,8 +2,9 @@
 # Two pages (Power / Diagnostics), status-coloured, button-paged; backlight dims off when idle.
 #
 # Pin map (ESP32-S3-USB-OTG user guide): LCD_SCLK GPIO6, LCD_SDA/MOSI GPIO7, LCD_DC GPIO4,
-# LCD_EN(=CS) GPIO5, LCD_RST GPIO8, LCD_BL GPIO9; buttons MENU GPIO14, OK/BOOT GPIO0.
-# VERIFY against the board on arrival (and `rotation:` below) before trusting the wiring.
+# LCD_EN(=CS) GPIO5, LCD_RST GPIO8, LCD_BL GPIO9; buttons OK GPIO0, UP GPIO10, DW GPIO11, MENU GPIO14.
+# Verified on hardware 2 Dec 2026: pins + all four buttons good (active-low), rotation 90 correct.
+# Backlight stays on, dims off after 60 s idle; any button relights (instant) and pages when lit.
 
 spi:
   clk_pin: GPIO6
@@ -20,16 +21,16 @@ light:
   - platform: monochromatic
     id: lcd_bl
     output: lcd_bl_out
-    default_transition_length: 200ms
+    default_transition_length: 0s
     restore_mode: ALWAYS_ON
     on_turn_on:
       - script.execute: bl_timeout
 
 script:
-  - id: bl_timeout             # turn the backlight off after a spell with no button press
+  - id: bl_timeout             # turn the backlight off after 60 s with no button press
     mode: restart
     then:
-      - delay: 45s
+      - delay: 60s
       - light.turn_off: lcd_bl
 
 globals:
@@ -44,6 +45,7 @@ globals:
 
 # MENU pages Power <-> Diagnostics; either button wakes the screen first (a wake press doesn't also page).
 binary_sensor:
+  # dark -> a press only wakes; lit -> it flips Power<->Diagnostics. Any button, any time.
   - platform: gpio
     id: btn_menu
     pin: { number: GPIO14, inverted: true, mode: { input: true, pullup: true } }
@@ -54,14 +56,43 @@ binary_sensor:
               lambda: 'return id(lcd_bl).current_values.is_on();'
             then:
               - globals.set: { id: page, value: !lambda 'return (id(page) + 1) % 2;' }
-        - light.turn_on: { id: lcd_bl, brightness: 100% }
+        - light.turn_on: { id: lcd_bl, brightness: 100%, transition_length: 0s }
         - script.execute: bl_timeout
   - platform: gpio
-    id: btn_ok                 # OK / BOOT: just wake the screen
+    id: btn_ok
     pin: { number: GPIO0, inverted: true, mode: { input: true, pullup: true } }
     on_press:
       then:
-        - light.turn_on: { id: lcd_bl, brightness: 100% }
+        - if:
+            condition:
+              lambda: 'return id(lcd_bl).current_values.is_on();'
+            then:
+              - globals.set: { id: page, value: !lambda 'return (id(page) + 1) % 2;' }
+        - light.turn_on: { id: lcd_bl, brightness: 100%, transition_length: 0s }
+        - script.execute: bl_timeout
+  - platform: gpio
+    id: btn_up
+    pin: { number: GPIO10, inverted: true, mode: { input: true, pullup: true } }
+    on_press:
+      then:
+        - if:
+            condition:
+              lambda: 'return id(lcd_bl).current_values.is_on();'
+            then:
+              - globals.set: { id: page, value: !lambda 'return (id(page) + 1) % 2;' }
+        - light.turn_on: { id: lcd_bl, brightness: 100%, transition_length: 0s }
+        - script.execute: bl_timeout
+  - platform: gpio
+    id: btn_dw
+    pin: { number: GPIO11, inverted: true, mode: { input: true, pullup: true } }
+    on_press:
+      then:
+        - if:
+            condition:
+              lambda: 'return id(lcd_bl).current_values.is_on();'
+            then:
+              - globals.set: { id: page, value: !lambda 'return (id(page) + 1) % 2;' }
+        - light.turn_on: { id: lcd_bl, brightness: 100%, transition_length: 0s }
         - script.execute: bl_timeout
 
 text_sensor:
