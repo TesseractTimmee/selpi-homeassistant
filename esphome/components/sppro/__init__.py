@@ -358,7 +358,11 @@ CONFIG_SCHEMA = cv.All(
 
 def _cpp_formula(formula):
     """live_fields.json formula (Python) -> C++ expression over M(address)."""
-    e = re.sub(r"\{0x([0-9a-f]+)\}", r"M(0x\1)", formula)
+    # Bitwise / shift operators are integer-only; C++ can't apply them to the double that M()
+    # returns. When a formula uses them, read each register as an int via M.word(addr) so the
+    # whole expression stays integer (every bitwise formula here is pure integer bit-twiddling).
+    reg = r"M.word(0x\1)" if re.search(r"[&|^]|<<|>>", formula) else r"M(0x\1)"
+    e = re.sub(r"\{0x([0-9a-f]+)\}", reg, formula)
     e = re.sub(r"\{scale:(\w+)\}", lambda m: "M(0x%x)" % (SCALE_BASE + SCALES.index(m.group(1))), e)
     e = re.sub(r"\b(s16|u32|s32)\(", r"sppro::\1(", e)
     e = re.sub(r"\bmax\(", "sppro::smax(", e)
