@@ -1,6 +1,7 @@
 """Buttons: back up settings (read-only to the SP PRO), the SP PRO front panel buttons the app offers
-(silence alarm; generator start/stop and ON/IDLE only from apps without state-aware controls, which are
-switches now: switch.py), pressed the way SP LINK's Quick View front panel does, and the equalise request."""
+(silence alarm; generator start/stop as a momentary short press — preferred over the state-aware Generator
+switch in switch.py; ON/IDLE only without the state-aware output switch), pressed the way SP LINK's Quick
+View front panel does, and the equalise request."""
 from __future__ import annotations
 
 import time
@@ -22,9 +23,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SelpiConfigEntry,
     buttons = info.get("buttons") or []
     controls = info.get("controls") or []
     entities: list[ButtonEntity] = [SelpiBackupButton(entry)]
-    # with state-aware controls the generator and ON/IDLE are switches (switch.py), not toggling buttons
-    entities += [SelpiPanelButton(entry, b) for b in buttons
-                 if b in PANEL_BUTTONS and not (b == "generator" and "generator" in controls)]
+    # Generator is always a momentary button (a short press, as SP LINK's Quick View sends it); the
+    # state-aware Generator switch (switch.py) is kept but disabled by default. ON/IDLE stays a switch.
+    entities += [SelpiPanelButton(entry, b) for b in buttons if b in PANEL_BUTTONS]
     if "on" in buttons and "output" not in controls:
         entities.append(SelpiOnButton(entry))
     if "equalise" in controls:

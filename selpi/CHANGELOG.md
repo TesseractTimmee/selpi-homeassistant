@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4
+- **Generator control: momentary button, preferred over the switch.** The generator is now exposed as a Button (a front-panel short press: start/stop the auto-start generator); the state-aware Generator *switch* is kept but **disabled by default**. A short press cancels the generator's *Pre-synchronised Warm Up*, so persistent on/off level control belongs on the remote-start input (DI2 / GeneratorRemoteStart), not this press. ESP `sppro.yaml`: generator moved to `buttons:`, the switch kept under `controls:` with `disabled_by_default`. (Existing installs keep whatever generator entities they already had enabled.)
+- **Docs:** Modbus RTU register map (`docs/protocol.md`) rewritten against Selectronic's official partial list (8000–8028, 8084–8099), with the reverse-engineered gaps flagged; multi-phase clarified as multidrop RS485 (one slave per unit). No runtime change.
+
 ## 1.1.3
 - **Fix: Select.Live single-record field shift.** A read reply that actually belonged to a *different* request — a late/stale reply read after a Select.Live stall — passed the length + CRC checks (chunked reads are all one length) and its data was decoded against the wrong fields, silently shifting one sample (e.g. a reading showed load voltage 49.8 V, AC-source voltage 2.4 V, AC-source status "code 15182" while Modbus stayed correct). Reads now verify the reply **echoes the request** they sent; a mismatch is rejected and the session resyncs. **Config writes were never affected** (they already verified the echo). Local serial / TCP / ESP links were effectively immune.
 

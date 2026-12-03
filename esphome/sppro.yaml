@@ -111,11 +111,14 @@ sppro:
     drift:
       name: Clock Drift
   buttons:                 # raw front panel presses, as SP LINK's Quick View sends them
+    generator:             # short press: start/stop the auto-start generator (preferred; persistent on/off
+      name: Generator      #   level control belongs on the remote-start input DI2, not this press)
     silence:
       name: Silence alarm
   controls:                # state-aware: the state is the unit's, a press is sent only when it changes something
-    generator:             # on while starting / running; refused with the grid present, disabled, fault, no fuel
-      name: Generator
+    generator:             # kept but disabled by default -- prefer the button above (a short press cancels pre-sync)
+      name: Generator (switch)
+      disabled_by_default: true
     output:                # inverter output; off = IDLE (no AC output): disabled until enabled in HA, two requests
       name: Inverter output
     equalise:              # equalise request: two long Generator presses

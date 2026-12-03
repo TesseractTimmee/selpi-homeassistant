@@ -85,8 +85,13 @@ class _StateSwitch(SelpiEntity, SwitchEntity):
 
 class SelpiGeneratorSwitch(_StateSwitch):
     """On while the generator is starting or running. Turn on: start it (off grid; refused with the grid
-    present, generator disabled / faulted / out of fuel). Turn off: stop it (skips the cool down)."""
+    present, generator disabled / faulted / out of fuel). Turn off: stop it (skips the cool down).
 
+    Kept but disabled by default: the momentary Generator button (button.py) is preferred, because a short
+    press cancels the Pre-synchronised Warm Up; persistent on/off level control belongs on the remote-start
+    input (DI2 / GeneratorRemoteStart), not this switch."""
+
+    _attr_entity_registry_enabled_default = False
     _state_key = "generator_status_from_led"
     _control = "generator"
     _on_labels = frozenset({"Running", "Starting"})
