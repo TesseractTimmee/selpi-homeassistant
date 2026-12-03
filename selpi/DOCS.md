@@ -45,7 +45,7 @@ With `allow_config_writes: true`, writes work like this:
 - the unit must be on a verified firmware version, not busy (no log download or SP LINK write in progress),
   and unchanged since the page last read it (if it changed meanwhile — e.g. from the front panel — read again);
 - it asks for the SP LINK passcode every time and never stores it;
-- it saves a full backup first (`/data/config-writes`, `.SPLC` + JSON), writes every change in one unlock
+- it saves a full backup first — a before snapshot (and an after one), both shown in the Backups list and saved to `/data/config-writes` — writes every change in one unlock
   session, always relocks, then reads the whole configuration back and reports anything else that changed.
 
 Over the ESPHome link (`tcp`), the ESP forwards writes only from addresses in its proxy's `write_ips`
