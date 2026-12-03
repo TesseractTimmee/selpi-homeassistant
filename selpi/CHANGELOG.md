@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.3
+- **Fix: Select.Live single-record field shift.** A read reply that actually belonged to a *different* request — a late/stale reply read after a Select.Live stall — passed the length + CRC checks (chunked reads are all one length) and its data was decoded against the wrong fields, silently shifting one sample (e.g. a reading showed load voltage 49.8 V, AC-source voltage 2.4 V, AC-source status "code 15182" while Modbus stayed correct). Reads now verify the reply **echoes the request** they sent; a mismatch is rejected and the session resyncs. **Config writes were never affected** (they already verified the echo). Local serial / TCP / ESP links were effectively immune.
+
 ## 1.1.2
 - **Config-write backups now appear in the Backups list.** A configuration write's automatic before/after backups were saved to a directory the Backups page never scanned, so they never showed up. They now save as proper Backups-list entries — a *before* and an *after* snapshot — visible, diffable, deletable, and exempt from the scheduled-only pruning.
 - README refreshed (accurate overview + fork attribution); docs tidied and SP LINK references corrected to **16.11**. No SP PRO behaviour change.
