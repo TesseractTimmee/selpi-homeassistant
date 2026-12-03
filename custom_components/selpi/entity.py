@@ -26,13 +26,15 @@ def device_info(entry: SelpiConfigEntry, unit: Any = None) -> DeviceInfo:
     if not rt.multi:
         hw = info.get("hw")
         return DeviceInfo(identifiers={(DOMAIN, prefix)}, name="SP PRO",
-                          serial_number=info.get("serial"), sw_version=info.get("firmware"),
+                          serial_number=(str(s) if (s := info.get("serial")) is not None else None),
+                          sw_version=info.get("firmware"),
                           hw_version=(f"Rev {hw}" if hw is not None else None), **common)   # unit_rev_number
     if unit is None or unit == "system":
         return DeviceInfo(identifiers={(DOMAIN, prefix)}, name="SP PRO System", **common)
     u = next((x for x in rt.units if x["index"] == unit), {})
     return DeviceInfo(identifiers={(DOMAIN, f"{prefix}_u{unit}")}, name=f"SP PRO {u.get('label') or unit}",
-                      serial_number=u.get("serial"), via_device=(DOMAIN, prefix), **common)
+                      serial_number=(str(s) if (s := u.get("serial")) is not None else None),
+                      via_device=(DOMAIN, prefix), **common)
 
 
 class SelpiEntity(CoordinatorEntity[SelpiCoordinator]):

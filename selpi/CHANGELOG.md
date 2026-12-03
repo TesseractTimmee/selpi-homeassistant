@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.5
+- **Fix: integration offline on Home Assistant 2026.12.** HA 2026.12 tightened the device registry — a device's `serial_number` must now be a **string** — but the integration passed the SP PRO serial as an **int**, so every entity was rejected at device‑add ("Device registry field serial_number must be a string, got int") and the integration showed offline. The serial is now cast to `str` (None‑safe) in both `DeviceInfo` builds. **Integration‑only fix** — the add‑on and the selpi app are unchanged (stay at 1.1.4).
+
 ## 1.1.4
 - **Generator control: momentary button, preferred over the switch.** The generator is now exposed as a Button (a front-panel short press: start/stop the auto-start generator); the state-aware Generator *switch* is kept but **disabled by default**. A short press cancels the generator's *Pre-synchronised Warm Up*, so persistent on/off level control belongs on the remote-start input (DI2 / GeneratorRemoteStart), not this press. ESP `sppro.yaml`: generator moved to `buttons:`, the switch kept under `controls:` with `disabled_by_default`. (Existing installs keep whatever generator entities they already had enabled.)
 - **Docs:** Modbus RTU register map (`docs/protocol.md`) rewritten against Selectronic's official partial list (8000–8028, 8084–8099), with the reverse-engineered gaps flagged; multi-phase clarified as multidrop RS485 (one slave per unit). No runtime change.
