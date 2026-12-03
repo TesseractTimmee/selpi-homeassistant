@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.1.2
+- **Config-write backups now appear in the Backups list.** A configuration write's automatic before/after backups were saved to a directory the Backups page never scanned, so they never showed up. They now save as proper Backups-list entries — a *before* and an *after* snapshot — visible, diffable, deletable, and exempt from the scheduled-only pruning.
+- README refreshed (accurate overview + fork attribution); docs tidied and SP LINK references corrected to **16.11**. No SP PRO behaviour change.
+
+## 1.1.1
+- Service commands show **readable names** (Reset counter, Zero shunt, Set SoC, Fan test, Set clock, …) instead of internal snake_case.
+- Number inputs use **unit suffixes** (% / rpm) and show their **min–max range**; redundant field-name prefixes removed; disabled buttons just prompt to enable the option on the add-on. No functional change.
+
+## 1.1.0
+- **Service-tab commands** (`selpi service …` + the add-on's Service page): momentary register writes, no unlock/passcode — energy/hours counter resets, Managed-AC-Solar (Kaco/Fronius) link-error reset, DC shunt zero (aborts if current is flowing), set-SoC (refused on a managed BMS), equalise, fan test, set-time. Operational commands **on by default** (`SELPI_ALLOW_SERVICE_COMMANDS=false` to disable); `set-passcode` / `commissioning` separately gated, off by default. Per-unit with `--unit N`; `selpi service list` shows every gate.
+- **Multi-unit writes:** per-unit targeting (serial-verified re-address, link restored to the primary) + `write_all_units` (writes system config to every inverter, like SP LINK's ConfigureInverter — no reliance on primary→worker propagation).
+- **Gated installer/factory writes** — `SELPI_ALLOW_INSTALLER_WRITES` (AS4777 / Volt-Var / AcSolar / grid) and `SELPI_ALLOW_FACTORY_WRITES` (calibration), both **OFF by default**; the default build keeps installer/factory read-only.
+- Config writes behave as 1.0.0. `set-passcode` (`0xc200`), `commissioning` (`0xc0ee`) and set-SoC scaling are decoded from SP LINK but **not hardware-verified** (flagged in code).
+
+## 1.0.0
+- **Configuration writes enabled** — validated on hardware (every encoding round-tripped on a real SP PRO: time, day/month, numbers, enums, per-cell voltages; wrong-passcode and out-of-range writes refused). **Opt-in, off by default** (`allow_config_writes`; `selpi config set NAME VALUE --yes` on the CLI), asks for the SP LINK passcode each time.
+- Each change is checked against SP LINK's own rules + ranges, backs up the full configuration first, writes in one unlock session, always relocks, then reads back every change.
+- **Installer-only** (AS4777 grid-protection / Volt-Var / Volt-Watt / Region) and **factory-mode** (Selectronic calibration) settings are **always read-only** — refused whatever the options are set to. Multi-unit per-inverter and factory writes are not offered.
+- ⚠️ Writes change how the inverter runs your power system — review each change before enabling them.
+
+## 0.10.7
+- **SP LINK 16.11 settings alignment.** Config-setting **units** now display on the Configuration page for 26 settings (generator Warm Up / Cool Down / Min Run Time, Start Delay / Wait, charge times, Inverter AC Volts, Analog Control levels, temperature coefficients, comp temps, …); `ExternalContactor` Pull-In/Release unit corrected to `ms`.
+- `MpptNumber` is greyed when `MpptModel = Disabled` (matches SP LINK). **Bug fix:** the 48 V-only managed-BMS rule now exempts 16.11's `BMS - SelectCell River Gum` (was the retired `BMS - ZYC`) — could mis-validate on 144 V systems.
+- All settings tables verified against SP LINK 16.11: config screens unchanged from 15.40, checks re-verified, no real range changes. Live reads, ESP and config writes unaffected (writes still gated).
+
+## 0.10.6
+- **Robust Select.Live polling** (the link could wedge overnight and need an add-on restart to recover). **Chunk large Select.Live reads** — the Now (85-word) and Technical (154-word) blocks are split into sub-second reads so a stall costs one chunk, not a whole screen (local serial/TCP/ESP links keep the full-block read). **Escalating circuit-breaker backoff** — a wedged session self-heals without a restart (the recovery-probe gap doubles per failed probe, up to 150 s, past Select.Live's ~60 s session-linger). **Fast poll floored to 15 s on Select.Live** (local links keep the 5 s minimum).
+
 ## 0.10.5
 - **Configurable fast poll for live power/SoC.** A new **Fast poll interval** (integration → Configure; default
   15 s, min 5 s) polls just the live power / voltage / frequency / SoC readings on their own faster coordinator,
