@@ -172,9 +172,9 @@ def _field_entry(value):
 
 
 def _entity_schema(f):
-    if f["kind"] == "enum":
-        return text_sensor.text_sensor_schema()
     h = field_meta.hints(f)      # shared with the selpi app / HA integration
+    if f["kind"] == "enum":
+        return text_sensor.text_sensor_schema(**({"icon": h["icon"]} if h.get("icon") else {}))
     kw = dict(accuracy_decimals=h["precision"] if h["precision"] is not None else 2)
     if h["state_class"]:
         kw["state_class"] = _STATE_CLASS[h["state_class"]]
@@ -182,6 +182,8 @@ def _entity_schema(f):
         kw["device_class"] = h["device_class"]
     if h["category"] == "diagnostic":
         kw["entity_category"] = ENTITY_CATEGORY_DIAGNOSTIC
+    if h.get("icon"):
+        kw["icon"] = h["icon"]
     if f["unit"]:
         kw["unit_of_measurement"] = f["unit"]
     return sensor.sensor_schema(**kw)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.6
+- **Icons for every SP PRO field.** Fields without an icon-bearing device class — reactive/apparent power, bare counts and percentages, the generator / charge / AC-status enums, digital-input status, model/ratings and the bitfield flag sets — now get an explicit Material Design icon instead of Home Assistant's generic fallback (127 fields covered; device-class fields like power/energy/voltage/current/temperature are unchanged). The icon is chosen in the shared `field_meta.hints()`, so the **ESP firmware sensors and the integration entities show the same icon for the same field**. `field_meta` now emits an `icon` (served over the add-on API); the integration (`sensor` `_attr_icon`) and the ESP component (`sensor`/`text_sensor` schema) apply it. Reflash the ESP and rebuild the add-on to pick it up; no SP PRO behaviour change.
+- **Versioning:** app, add-on and integration are now kept in **lockstep** — all three move to the same version together (this is the first release where they realign; the integration had briefly run one ahead).
+
 ## 1.1.5
 - **Fix: integration offline on Home Assistant 2026.12.** HA 2026.12 tightened the device registry — a device's `serial_number` must now be a **string** — but the integration passed the SP PRO serial as an **int**, so every entity was rejected at device‑add ("Device registry field serial_number must be a string, got int") and the integration showed offline. The serial is now cast to `str` (None‑safe) in both `DeviceInfo` builds. **Integration‑only fix** — the add‑on and the selpi app are unchanged (stay at 1.1.4).
 

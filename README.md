@@ -39,7 +39,8 @@ Read-only by design: nothing here changes inverter settings (except the clock, w
 - Integration tests: `pytest` (needs `pytest-homeassistant-custom-component`).
 - `tools/deploy_dev.sh`: copy the integration straight to a test HA over ssh (`HA=user@host`).
 - `tools/sync_fields.sh`: refresh the ESPHome component's field tables from the selpi fork at `SELPI_REF`.
-- The app pins selpi with `SELPI_REF` in `selpi/Dockerfile`; keep it and the versions in
-  `selpi/config.yaml` and `custom_components/selpi/manifest.json` in step.
+- **Releases move in lockstep:** the app tag, `SELPI_REF` in `selpi/Dockerfile`, `selpi/config.yaml`
+  and `custom_components/selpi/manifest.json` always carry the **same version** — bump them together,
+  even for an integration-only or app-only change.
 
 MIT licence (see `LICENSE.md`).

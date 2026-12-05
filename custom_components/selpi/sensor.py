@@ -73,6 +73,8 @@ class SelpiFieldSensor(SelpiEntity, SensorEntity):
             self._attr_native_unit_of_measurement = UNITS.get(f["unit"], f["unit"])
         if f.get("precision") is not None:
             self._attr_suggested_display_precision = f["precision"]
+        if f.get("icon"):                       # explicit icon for fields without an icon-bearing device_class
+            self._attr_icon = f["icon"]
         if f.get("category") == "diagnostic":
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._options = list(f.get("options") or [])
