@@ -50,7 +50,6 @@ DEPENDENCIES = ["uart"]
 AUTO_LOAD = ["button", "sensor", "switch", "text_sensor", "md5", "socket"]
 
 CONF_FIELDS = "fields"
-CONF_ALL_FIELDS = "all_fields"
 CONF_FEATURES = "features"          # feature groups this unit has; the default field set drops fields needing others
 CONF_MAP_VERSION = "map_version"    # this unit's memory-map version; drops default fields that need a newer one
 FEATURES = ("ac_solar", "bms", "battery")   # mirrors sppro.live FEATURE_PROBE + batteryless
