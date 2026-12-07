@@ -28,10 +28,19 @@ and publishes sensors to Home Assistant through the ESPHome API. No Modbus, no M
   and needs a second request within 30 s. `equalise`: a button for the equalise request (two long
   Generator presses; the SP PRO equalises after the next full charge). These switches never act at boot
   (`restore_mode` must stay `DISABLED`).
-- Entities: 49 by default (powers, voltages, SoC, temperatures, today's energies, status texts, digital inputs 1–4), plus
-  Link status / Unit versions / Link errors. Choose others with `fields:` (keys from
-  `selpi live --list`), each a key or `{key: ..., name: ..., <sensor options>}`; `all_fields: true`
-  adds all 295.
+- **Generator: a momentary start/stop, not the sequence-managed control.** Both the `generator` button and
+  the state-aware `generator` switch send the SP PRO's generator *short press*, and on this unit that press
+  **cancels the Pre-synchronised Warm Up** (confirmed from the unit's log) — the generator connects immediately
+  instead of free-running to let its startup frequency settle. Fine as a manual/emergency start, but it bypasses
+  the managed warm-up / pre-sync (and cool-down): an AC-coupled Fronius, for one, can trip on the gen's startup
+  frequency overshoot. For routine, sequence-respecting on/off, drive the SP PRO's **GeneratorRemoteStart input
+  (DI2)** from a relay instead of these soft controls. That is why HA exposes the generator mainly as a momentary
+  **button** and keeps the state-aware **switch disabled by default**. The `output` (ON↔IDLE) control has no such
+  caveat — it is an ordinary state toggle — but is likewise disabled by default because switching to IDLE cuts AC output.
+- Entities: the default field set (61: powers, voltages, SoC, temperatures, today's + lifetime energies, status
+  texts, digital inputs 1–4), plus Link status / Unit versions / Link errors. Add others with `fields:` (keys from
+  `selpi live --list`), each a key or `{key: ..., name: ..., <sensor options>}`. (An ESP can't hold the whole
+  catalog as live sensors, so there is no "all fields" switch — list the ones you want.)
 
 ## Files
 - `sppro.yaml` + `includes/esp32s3-usb-otg.yaml`: an example device (ESP32-S3-USB-OTG + ADuM3160 USB

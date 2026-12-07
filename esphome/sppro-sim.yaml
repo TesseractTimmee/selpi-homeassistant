@@ -45,3 +45,11 @@ sppro:
     name: Unit versions
   errors:
     name: Link errors
+  # ON/IDLE as both a momentary button and the state-aware output switch (both disabled by default) - the
+  # integration offers both too; pick whichever you prefer. IDLE cuts AC output, so both stay off until enabled.
+  buttons:
+    on_idle:
+      name: Inverter ON/IDLE
+  controls:
+    output:
+      name: Inverter output

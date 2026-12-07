@@ -226,8 +226,10 @@ async def enable_disabled_entity(hass, entry, entity_id):
 async def test_controls_replace_toggling_buttons(hass: HomeAssistant, aioclient_mock):
     await setup(hass, aioclient_mock, info=CTRL_INFO, values=CTRL_VALUES)
     reg = er.async_get(hass)
-    # the state-toggling ON button is replaced by the output switch when 'output' is a control
-    assert reg.async_get("button.sp_pro_inverter_on_idle_long_press") is None
+    # the ON/IDLE long-press button is kept (disabled by default) alongside the state-aware output switch
+    on_btn = reg.async_get("button.sp_pro_inverter_on_idle_long_press")
+    assert on_btn is not None and on_btn.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert reg.async_get("switch.sp_pro_inverter_output") is not None
     # the generator stays a momentary button (preferred over the state-aware switch), silence + equalise remain
     assert hass.states.get("button.sp_pro_generator_start_stop") is not None
     assert hass.states.get("button.sp_pro_silence_alarm") is not None

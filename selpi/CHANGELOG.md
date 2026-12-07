@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.9
+- **Inverter ON/IDLE now offered as both a button and a switch.** The momentary **Inverter ON/IDLE (long press)** button is shown alongside the state-aware **Inverter output** switch (previously the button was hidden whenever the output switch existed). Both are **disabled by default** — enable whichever you prefer; switching to IDLE cuts AC output, so neither is on until you turn it on. Mirrors the generator button/switch pairing.
+- **Docs:** documented that the generator soft start/stop — the `generator` button *and* switch — is a short press that **cancels the Pre-synchronised Warm Up** (confirmed on-unit), so it's a manual/emergency start, not the sequence-managed control; for routine on/off drive the SP PRO's GeneratorRemoteStart input (DI2) from a relay (see the ESPHome component README). Removed the unused `all_fields` option from the ESP component/docs.
+- **Integration-only** — the add-on and the selpi app are unchanged (stay at 1.1.8).
+
 ## 1.1.8
 - **Energy dashboard totals on by default.** Six lifetime kWh counters are now enabled by default so Home Assistant's **Energy dashboard** can run straight off selpi: **Export Energy Total** (grid export), **Battery Charge Total** / **Battery Discharge Total**, **AC Solar Energy Total**, **DC Energy In Total** and **Load Energy Total**. These are monotonic `total_increasing` counters — the form HA's long-term energy statistics want — and pair with the existing *…today* fields; grid import is the split *Grid Energy In* from 1.1.7. Existing installs keep whatever entities they already had; reflash the ESP / rebuild the add-on to get the new ones.
 - **Cleanup:** removed the unused `all_fields` option from the ESPHome component (it was never wired up; an ESP can't hold the whole catalog as live sensors — list extra fields under `fields:`). FIELDS.md reference regenerated from the current catalog.

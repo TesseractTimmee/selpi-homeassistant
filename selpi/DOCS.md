@@ -15,7 +15,9 @@ The page only writes settings from the **Configuration** page, and only with `al
 It can also press the SP PRO's front-panel buttons for the Home Assistant integration, the way SP LINK's
 Quick View panel does: Generator start/stop and Silence alarm (short press), and the ON button's long press
 (ON ↔ IDLE — the integration's button for it is disabled by default and asks for a second press within 30 s,
-because IDLE cuts the AC output).
+because IDLE cuts the AC output). The generator press is a *short press* that bypasses the Pre-synchronised
+Warm Up, so it suits a manual/emergency start; for sequence-managed on/off (warm-up, pre-sync, cool-down)
+drive the SP PRO's GeneratorRemoteStart input (DI2) from a relay. See the ESPHome component README for detail.
 
 A log download writes the SP PRO's download-mode and log-search registers, as SP LINK does, and waits if
 something else (SP LINK, or the installer via Select.Live) is already downloading.
