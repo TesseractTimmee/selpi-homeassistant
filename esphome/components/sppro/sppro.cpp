@@ -114,6 +114,7 @@ void SpPro::setup() {
   this->client_.begin(TAG);
   this->listener_.begin(TAG);
 #endif
+  this->energy_setup_();
   this->set_status_("connecting");
 }
 
@@ -922,6 +923,7 @@ void SpPro::publish_unit_(Unit &u) {
     else
       f.sensor->publish_state("code " + std::to_string(code));
   }
+  this->energy_publish_(u);
 }
 
 void SpPro::accumulate_system_() {
@@ -953,8 +955,63 @@ void SpPro::publish_system_() {
   }
 }
 
+void SpPro::energy_setup_() {
+  for (auto &u : this->units_)
+    for (auto &a : u.accs) {
+      this->has_accumulators_ = true;
+      // one flash slot per sensor, keyed by its stable object-id hash (survives reflash of unrelated config)
+      a.pref = global_preferences->make_preference<double>(a.sensor->get_object_id_hash());
+      double t = 0;
+      if (a.pref.load(&t) && std::isfinite(t) && t >= 0)
+        a.total = t;                         // resume the lifetime total; prev re-seeds on the first poll
+      a.next_save = millis() + a.save_ms;
+      a.sensor->publish_state(static_cast<float>(a.total));   // show the restored total before the first read
+    }
+}
+
+void SpPro::energy_publish_(Unit &u) {
+  for (auto &a : u.accs) {
+    this->mem_.missing = false;
+    double raw = a.counter(this->mem_);
+    if (this->mem_.missing || !std::isfinite(raw))
+      continue;                              // the lifetime counter's block wasn't read this cycle
+    this->mem_.missing = false;
+    double g = a.gate(this->mem_);
+    if (this->mem_.missing)
+      continue;                              // the gate's status/sync block wasn't read
+    bool generator = g > 0.5;
+    if (!a.has_prev) {
+      a.prev = raw;                          // first reading (boot / after a gap): seed, don't accumulate
+      a.has_prev = true;
+    } else {
+      double delta = raw - a.prev;
+      a.prev = raw;
+      // a counter reset (delta < 0) or an implausible jump (a bad read) resyncs without accumulating
+      if (delta > 0 && delta < 1000.0 && generator == a.is_generator) {
+        a.total += delta;
+        a.dirty = true;
+      }
+    }
+    a.sensor->publish_state(static_cast<float>(a.total));
+  }
+}
+
+void SpPro::energy_save_(bool force) {
+  if (!this->has_accumulators_)
+    return;
+  uint32_t now = millis();
+  for (auto &u : this->units_)
+    for (auto &a : u.accs)
+      if (a.dirty && (force || static_cast<int32_t>(now - a.next_save) >= 0)) {
+        a.pref.save(&a.total);               // queued; ESPHome's preference sync commits it to flash
+        a.dirty = false;
+        a.next_save = now + a.save_ms;
+      }
+}
+
 void SpPro::finish_cycle_() {
   this->cycling_ = false;
+  this->energy_save_(false);
 #ifdef USE_SPPRO_CONTROLS
   this->publish_controls_();
 #endif

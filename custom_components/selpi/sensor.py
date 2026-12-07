@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.components.sensor import (
+    RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass)
 from homeassistant.const import EntityCategory, UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
@@ -40,15 +41,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: SelpiConfigEntry,
         for u in rt.units:
             idx = u["index"]
             if idx == "system":
+                # stateful accumulators can't be summed per-cycle like a plain roll-up: keep them per-unit only
                 entities += [SelpiFieldSensor(entry, f, unit="system")
-                             for f in rt_fields if f.get("aggregatable")]
+                             for f in rt_fields if f.get("aggregatable") and not f.get("accumulate")]
             else:
-                entities += [SelpiFieldSensor(entry, f, unit=idx) for f in rt_fields]
+                for f in rt_fields:
+                    cls = SelpiEnergyAccumulatorSensor if f.get("accumulate") else SelpiFieldSensor
+                    entities.append(cls(entry, f, unit=idx))
     else:
         # When the ESPHome component also runs it publishes the same SP PRO data, so hide these by default and
         # keep only the add-on-specific sensors (link, connection, backup) enabled; the user can still enable any.
         esp = esp_active(entry, rt.info)
-        entities += [SelpiFieldSensor(entry, f, esp_present=esp) for f in rt_fields]
+        for f in rt_fields:
+            cls = SelpiEnergyAccumulatorSensor if f.get("accumulate") else SelpiFieldSensor
+            entities.append(cls(entry, f, esp_present=esp))
     # diagnostics live on the main device (single) / System device (multi), on the primary (diag) coordinator
     entities += [SelpiLinkSensor(entry), SelpiConnectionSensor(entry),
                  SelpiClockDriftSensor(entry), SelpiLastBackupSensor(entry)]
@@ -115,6 +121,82 @@ class SelpiFieldSensor(SelpiEntity, SensorEntity):
         if self.coordinator.data and self.coordinator.data.stale:
             attrs["stale"] = True
         return attrs or None
+
+
+class SelpiEnergyAccumulatorSensor(SelpiEntity, RestoreSensor):
+    """grid_energy_in / generator_energy_in: the add-on can't give a value (it's integrated over time), so this
+    accumulates the per-poll increase of a lifetime counter while a gate field says the import is this share's
+    (grid vs generator). The running total is the sensor's own state, so RestoreSensor brings it back across
+    restarts; `prev` re-seeds on the first poll after a (re)start, so energy imported while HA was down isn't
+    split (the raw counter still has it). One consistent poll stream = the coordinator. See selpi-field-pipeline
+    + the field's `accumulate` spec."""
+
+    def __init__(self, entry: SelpiConfigEntry, f: dict[str, Any], esp_present: bool = False,
+                 unit: Any = None) -> None:
+        rt = entry.runtime_data
+        acc = f["accumulate"]
+        # the counter + gate are history/status fields -> the slow coordinator (one read gives both, coherently)
+        super().__init__(entry, f["key"], unit=unit, coordinator=rt.coordinators.get(unit))
+        self._of = acc["of"]
+        self._gate = acc["gate"]
+        self._want_generator = acc["sense"] == "generator"
+        self._attr_name = f["name"]
+        self._attr_entity_registry_enabled_default = bool(f.get("default")) and not esp_present
+        self._attr_device_class = SensorDeviceClass.ENERGY
+        self._attr_state_class = SensorStateClass.TOTAL_INCREASING
+        self._attr_native_unit_of_measurement = f.get("unit") or "kWh"
+        if f.get("precision") is not None:
+            self._attr_suggested_display_precision = f["precision"]
+        if f.get("icon"):
+            self._attr_icon = f["icon"]
+        self._total = 0.0
+        self._prev: float | None = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if last is not None and last.native_value is not None:
+            try:
+                self._total = float(last.native_value)
+            except (TypeError, ValueError):
+                self._total = 0.0
+        refresh = self.coordinator.add_key(self._of)
+        refresh = self.coordinator.add_key(self._gate) or refresh   # poll both (don't short-circuit the 2nd)
+        self._handle_coordinator_update()          # show the restored total before the first poll
+        if refresh:
+            await self.coordinator.async_request_refresh()
+
+    async def async_will_remove_from_hass(self) -> None:
+        self.coordinator.remove_key(self._of)
+        self.coordinator.remove_key(self._gate)
+        await super().async_will_remove_from_hass()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        data = self.coordinator.data
+        if data is not None and not data.stale:    # only a fresh read advances the counter (cached = unchanged)
+            raw, gate = data.values.get(self._of), data.values.get(self._gate)
+            if raw is not None and gate is not None:
+                try:
+                    raw = float(raw)
+                except (TypeError, ValueError):
+                    raw = None
+                if raw is not None:
+                    if self._prev is None:
+                        self._prev = raw
+                    else:
+                        delta = raw - self._prev
+                        self._prev = raw
+                        # ignore a counter reset (< 0) or an implausible jump (a bad read)
+                        if 0 < delta < 1000.0 and bool(gate) == self._want_generator:
+                            self._total += delta
+        self._attr_native_value = round(self._total, 3)
+        super()._handle_coordinator_update()
+
+    @property
+    def available(self) -> bool:
+        # the total is meaningful even during a brief stale/grace window; follow the coordinator's liveness only
+        return super().available and self.coordinator.data is not None
 
 
 class _Diag(SelpiEntity, SensorEntity):

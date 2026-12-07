@@ -47,8 +47,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: SelpiConfigEntry) -> boo
     # split the default-enabled fields into the fast poll (the live power/volt/freq/SoC block, add-on `fast` flag)
     # and the slow poll (everything else). Each gets its own coordinator per unit; sensors attach to the matching
     # one. Keeping each screen's fields together on one coordinator avoids reading a block on both polls.
-    default_fast = [f["key"] for f in fields if f.get("default") and f.get("fast")]
-    default_slow = [f["key"] for f in fields if f.get("default") and not f.get("fast")]
+    # accumulate fields (grid/generator energy) have no value to poll from the add-on — their sensor derives its
+    # own value and polls the counter + gate itself (add_key), so leave their keys out of the poll set.
+    default_fast = [f["key"] for f in fields if f.get("default") and f.get("fast") and not f.get("accumulate")]
+    default_slow = [f["key"] for f in fields
+                    if f.get("default") and not f.get("fast") and not f.get("accumulate")]
     coordinators: dict = {}
     fast_coordinators: dict = {}
     if multi:

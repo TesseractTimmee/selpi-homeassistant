@@ -213,17 +213,33 @@ def control_calls(aioclient_mock, name=None):
             if m == "POST" and u.path.endswith("/control") and (name is None or u.query.get("name") == name)]
 
 
+async def enable_disabled_entity(hass, entry, entity_id):
+    """Enable an entity that's disabled by default, then reload so it's added."""
+    reg = er.async_get(hass)
+    ent = reg.async_get(entity_id)
+    assert ent is not None and ent.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    reg.async_update_entity(entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_controls_replace_toggling_buttons(hass: HomeAssistant, aioclient_mock):
     await setup(hass, aioclient_mock, info=CTRL_INFO, values=CTRL_VALUES)
-    assert hass.states.get("button.sp_pro_generator_start_stop") is None
-    assert er.async_get(hass).async_get("button.sp_pro_inverter_on_idle_long_press") is None
+    reg = er.async_get(hass)
+    # the state-toggling ON button is replaced by the output switch when 'output' is a control
+    assert reg.async_get("button.sp_pro_inverter_on_idle_long_press") is None
+    # the generator stays a momentary button (preferred over the state-aware switch), silence + equalise remain
+    assert hass.states.get("button.sp_pro_generator_start_stop") is not None
     assert hass.states.get("button.sp_pro_silence_alarm") is not None
     assert hass.states.get("button.sp_pro_request_equalise") is not None
-    assert hass.states.get("switch.sp_pro_generator").state == "off"
+    # the generator state switch exists but is disabled by default (momentary button preferred)
+    gen = reg.async_get("switch.sp_pro_generator")
+    assert gen is not None and gen.disabled_by is er.RegistryEntryDisabler.INTEGRATION
 
 
 async def test_generator_switch_tracks_the_unit(hass: HomeAssistant, aioclient_mock):
     entry = await setup(hass, aioclient_mock, info=CTRL_INFO, values=CTRL_VALUES)
+    await enable_disabled_entity(hass, entry, "switch.sp_pro_generator")   # disabled by default
     aioclient_mock.post(f"{BASE}/control", json={"control": "generator", "state": "on", "pressed": True})
     await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.sp_pro_generator"}, blocking=True)
     calls = control_calls(aioclient_mock, "generator")
@@ -240,7 +256,8 @@ async def test_generator_switch_tracks_the_unit(hass: HomeAssistant, aioclient_m
 
 async def test_generator_refusal_is_an_error(hass: HomeAssistant, aioclient_mock):
     from homeassistant.exceptions import HomeAssistantError
-    await setup(hass, aioclient_mock, info=CTRL_INFO, values=CTRL_VALUES)
+    entry = await setup(hass, aioclient_mock, info=CTRL_INFO, values=CTRL_VALUES)
+    await enable_disabled_entity(hass, entry, "switch.sp_pro_generator")   # disabled by default
     aioclient_mock.post(f"{BASE}/control", status=409,
                         json={"error": "generator is AC Source Present: the SP PRO will not start it from the button"})
     with pytest.raises(HomeAssistantError, match="AC Source Present"):
@@ -274,3 +291,60 @@ async def test_equalise_button(hass: HomeAssistant, aioclient_mock):
     await hass.services.async_call("button", "press", {"entity_id": "button.sp_pro_request_equalise"}, blocking=True)
     calls = control_calls(aioclient_mock, "equalise")
     assert len(calls) == 1 and "state" not in calls[0].query
+
+
+# --- grid / generator energy split (accumulate fields) -------------------------------------------
+ACC_FIELDS = FIELDS + [
+    {"key": "grid_energy_in", "name": "Grid Energy In", "unit": "kWh", "kind": "number", "default": True,
+     "device_class": "energy", "state_class": "total_increasing", "precision": 2, "category": None, "note": "",
+     "icon": "mdi:transmission-tower-import",
+     "accumulate": {"of": "ac_input_kwh_total_acc", "gate": "ac_input_from_generator", "sense": "grid"}},
+    {"key": "generator_energy_in", "name": "Generator Energy In", "unit": "kWh", "kind": "number", "default": True,
+     "device_class": "energy", "state_class": "total_increasing", "precision": 2, "category": None, "note": "",
+     "icon": "mdi:engine",
+     "accumulate": {"of": "ac_input_kwh_total_acc", "gate": "ac_input_from_generator", "sense": "generator"}},
+]
+
+
+def acc_values(counter, gate):
+    return {"at": "2026-11-17T18:00:00", "stale": False, "version_problems": [],
+            "values": {**VALUES["values"], "ac_input_kwh_total_acc": counter, "ac_input_from_generator": gate}}
+
+
+async def test_energy_split_accumulates_by_gate_and_sums_to_the_counter(hass, aioclient_mock):
+    entry = await setup(hass, aioclient_mock, fields=ACC_FIELDS, values=acc_values(100.0, 0))
+    grid = hass.states.get("sensor.sp_pro_grid_energy_in")
+    gen = hass.states.get("sensor.sp_pro_generator_energy_in")
+    assert grid is not None and gen is not None                       # default-enabled
+    assert grid.attributes["device_class"] == "energy"
+    assert grid.attributes["state_class"] == "total_increasing"
+    assert grid.attributes["unit_of_measurement"] == "kWh"
+    assert grid.attributes["icon"] == "mdi:transmission-tower-import"
+    assert gen.attributes["icon"] == "mdi:engine"
+    assert float(grid.state) == 0.0 and float(gen.state) == 0.0       # nothing accumulated before a dep poll
+
+    # The accumulator adds the counter + gate to the coordinator's key set; they're polled from the next cycle
+    # (in the test we drive it). This first dep poll seeds `prev` from the counter without accumulating. The
+    # accumulate keys themselves (grid_energy_in / generator_energy_in) are never polled from the add-on.
+    assert {"ac_input_kwh_total_acc", "ac_input_from_generator"} <= entry.runtime_data.coordinator.keys
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    polled = [str(u.query.get("keys")) for m, u, *_ in aioclient_mock.mock_calls if u.path.endswith("/values")]
+    assert "ac_input_kwh_total_acc" in polled[-1] and "ac_input_from_generator" in polled[-1]
+    assert "grid_energy_in" not in polled[-1] and "generator_energy_in" not in polled[-1]
+    assert float(hass.states.get("sensor.sp_pro_grid_energy_in").state) == 0.0      # seed only
+    assert float(hass.states.get("sensor.sp_pro_generator_energy_in").state) == 0.0
+
+    mock_api(aioclient_mock, fields=ACC_FIELDS, values=acc_values(110.0, 0))   # +10 kWh via the grid
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.sp_pro_grid_energy_in").state) == 10.0
+    assert float(hass.states.get("sensor.sp_pro_generator_energy_in").state) == 0.0
+
+    mock_api(aioclient_mock, fields=ACC_FIELDS, values=acc_values(115.0, 1))   # +5 kWh via the generator
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    grid = hass.states.get("sensor.sp_pro_grid_energy_in")
+    gen = hass.states.get("sensor.sp_pro_generator_energy_in")
+    assert float(grid.state) == 10.0 and float(gen.state) == 5.0
+    assert float(grid.state) + float(gen.state) == 115.0 - 100.0       # grid + gen == the counter's increase

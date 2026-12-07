@@ -98,6 +98,11 @@ VERIFIED_VERSIONS = [48, 14, 31, 3, 3, 5]
 # Any key from live_fields.json can be added under `fields:`.
 DEFAULT_FIELDS = json.load(open(os.path.join(_HERE, "default_fields.json"), encoding="utf-8"))
 
+# How often the energy-split accumulators (grid_energy_in / generator_energy_in) persist their running total to
+# flash. A running total that only grows: saving every few minutes bounds wear while losing at most this much on
+# an unclean reboot (the raw ac_input_kwh_total_acc counter is unaffected).
+ENERGY_SAVE_MS = 300000  # 5 min
+
 
 def _field_available(f, features, map_version):
     """Whether a field applies to this unit (mirrors sppro.live.field_available). None = unspecified -> keep.
@@ -258,7 +263,8 @@ def _build(config):
     if config["_multi"] and sysc not in (False, None):
         entries = (sysc.get(CONF_FIELDS) if isinstance(sysc, dict) and sysc.get(CONF_FIELDS) else
                    default_entries)
-        entries = [e for e in entries if _aggregation(FIELDS[e[CONF_KEY]]["unit"], e[CONF_KEY])]   # only roll-up-able fields
+        entries = [e for e in entries if _aggregation(FIELDS[e[CONF_KEY]]["unit"], e[CONF_KEY])
+                   and not FIELDS[e[CONF_KEY]].get("accumulate")]   # roll-up-able, but not the stateful accumulators
         config["_system"] = _expand_entities(entries, "")
     return config
 
@@ -407,6 +413,10 @@ async def to_code(config):
 
     all_entities = [e for u in config["_units"] for e in u["_entities"]] + config["_system"]
     polled = list(all_entities)
+    for e in all_entities:          # energy accumulators need their counter + gate fields' blocks polled too
+        acc = FIELDS[e[CONF_KEY]].get("accumulate")
+        if acc:
+            polled += [{CONF_KEY: acc["of"]}, {CONF_KEY: acc["gate"]}]
     if CONF_CONTROLS in config:
         polled += [{CONF_KEY: k} for k in CONTROL_KEYS]
     for base, n in _blocks_for(polled):
@@ -428,8 +438,15 @@ async def to_code(config):
                 "static const size_t sppro_table_%s_len = %d;" % (table, len(rows))))
         return cg.RawExpression("sppro_table_%s" % table), cg.RawExpression("sppro_table_%s_len" % table)
 
-    async def add_field(e, add_num, add_en):
+    async def add_field(e, add_num, add_en, add_acc):
         f = FIELDS[e[CONF_KEY]]
+        acc = f.get("accumulate")
+        if acc:                                  # energy split: a counter integrated under a gate (stateful, no formula)
+            s = await sensor.new_sensor(e)
+            counter = cg.RawExpression(_cpp_formula(FIELDS[acc["of"]]["formula"]))
+            gate = cg.RawExpression(_cpp_formula(FIELDS[acc["gate"]]["formula"]))
+            add_acc(s, counter, gate, acc["sense"] == "generator")
+            return
         fn = cg.RawExpression(_cpp_formula(f["formula"]))
         if f["kind"] == "enum":
             ts = await text_sensor.new_text_sensor(e)
@@ -442,7 +459,8 @@ async def to_code(config):
     if not config["_multi"]:                     # single inverter: the primary sensor lists, no re-addressing
         for e in config["_units"][0]["_entities"]:
             await add_field(e, lambda s, fn: cg.add(var.add_number(s, fn)),
-                            lambda ts, fn, t, length: cg.add(var.add_enum(ts, fn, t, length)))
+                            lambda ts, fn, t, length: cg.add(var.add_enum(ts, fn, t, length)),
+                            lambda s, c, g, isgen: cg.add(var.add_accumulator(s, c, g, isgen, ENERGY_SAVE_MS)))
     else:                                        # Powerchain: one addressed unit per block, + the System totals
         for uid, u in enumerate(config["_units"]):
             cg.add(var.add_unit(uid, PHASES[u[CONF_PHASE]], ROLES[u[CONF_ROLE]], u[CONF_SERIAL]))
@@ -450,7 +468,9 @@ async def to_code(config):
                 await add_field(
                     e,
                     (lambda i: lambda s, fn: cg.add(var.add_unit_number(i, s, fn)))(uid),
-                    (lambda i: lambda ts, fn, t, length: cg.add(var.add_unit_enum(i, ts, fn, t, length)))(uid))
+                    (lambda i: lambda ts, fn, t, length: cg.add(var.add_unit_enum(i, ts, fn, t, length)))(uid),
+                    (lambda i: lambda s, c, g, isgen:
+                        cg.add(var.add_unit_accumulator(i, s, c, g, isgen, ENERGY_SAVE_MS)))(uid))
         for e in config["_system"]:
             f = FIELDS[e[CONF_KEY]]
             fn = cg.RawExpression(_cpp_formula(f["formula"]))

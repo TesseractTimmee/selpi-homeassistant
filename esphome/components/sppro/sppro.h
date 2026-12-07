@@ -2,6 +2,7 @@
 
 #include "esphome/core/component.h"
 #include "esphome/core/defines.h"
+#include "esphome/core/preferences.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
@@ -140,6 +141,19 @@ class SpPro : public PollingComponent, public uart::UARTDevice {
       this->units_.resize(1);
     this->units_[0].enums.push_back({t, f, table, len});
   }
+  // Energy split: an accumulator sensor whose value is the running sum of a lifetime counter's per-poll increase,
+  // kept only while a gate formula says this poll's import belongs to this share (grid vs generator). Flash-
+  // persisted (total only; prev re-seeds on boot). Catalog-driven from a field's `accumulate` spec. See
+  // selpi-field-pipeline + sppro/live_fields.json grid_energy_in / generator_energy_in.
+  void add_accumulator(sensor::Sensor *s, Formula counter, Formula gate, bool is_generator, uint32_t save_ms) {
+    if (this->units_.empty())
+      this->units_.resize(1);
+    this->add_unit_accumulator(0, s, counter, gate, is_generator, save_ms);
+  }
+  void add_unit_accumulator(int uid, sensor::Sensor *s, Formula counter, Formula gate, bool is_generator,
+                            uint32_t save_ms) {
+    this->units_[uid].accs.push_back(Accumulator{s, counter, gate, is_generator, save_ms});
+  }
   void add_unit_number(int uid, sensor::Sensor *s, Formula f) { this->units_[uid].numbers.push_back({s, f}); }
   void add_unit_enum(int uid, text_sensor::TextSensor *t, Formula f, const EnumEntry *table, size_t len) {
     this->units_[uid].enums.push_back({t, f, table, len});
@@ -198,6 +212,19 @@ class SpPro : public PollingComponent, public uart::UARTDevice {
     const EnumEntry *table;
     size_t len;
   };
+  struct Accumulator {                // grid/generator energy: integrate a counter's per-poll delta under a gate
+    sensor::Sensor *sensor;
+    Formula counter;                  // the lifetime kWh counter being split (ac_input_kwh_total_acc)
+    Formula gate;                     // > 0.5 => this poll's increase is the generator's, else the grid's
+    bool is_generator;                // which share this accumulator keeps
+    uint32_t save_ms;                 // flash-save cadence
+    double prev{0};                   // last counter reading (re-seeded on boot: downtime import isn't split)
+    double total{0};                  // accumulated kWh for this share (persisted to flash)
+    bool has_prev{false};
+    uint32_t next_save{0};
+    bool dirty{false};
+    ESPPreferenceObject pref;
+  };
   struct Unit {                       // one physical inverter in a Powerchain
     int8_t phase{1};                  // 1 L1 .. 4 Split
     int8_t role{0};                   // 0 manager, 1 worker
@@ -205,6 +232,7 @@ class SpPro : public PollingComponent, public uart::UARTDevice {
     int index{-1};                    // discovered serial-list index to write to 0xDFDE (-1 = not found/skip)
     std::vector<NumberField> numbers;
     std::vector<EnumField> enums;
+    std::vector<Accumulator> accs;    // energy-split accumulators (usually empty)
   };
   struct SystemField {                // a whole-site total: sum (power/energy) or avg (SoC/volts) across units
     sensor::Sensor *sensor;
@@ -222,6 +250,10 @@ class SpPro : public PollingComponent, public uart::UARTDevice {
   void publish_unit_(Unit &u);
   void accumulate_system_();          // fold this unit's values (in mem_) into the system totals
   void publish_system_();
+  void energy_setup_();               // restore the energy-split accumulators from flash, publish the restored totals
+  void energy_publish_(Unit &u);      // add this poll's counter delta to the unit's accumulators (mem_ has its read)
+  void energy_save_(bool force);      // flush dirty accumulator totals to flash (every save_ms, or force on all)
+  bool has_accumulators_{false};
 
   void send_(Step step, const uint8_t *frame, size_t len, size_t reply_len);
   void query_(Step step, uint32_t address, uint16_t words);
