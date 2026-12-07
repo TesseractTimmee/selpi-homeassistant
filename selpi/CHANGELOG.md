@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8
+- **Energy dashboard totals on by default.** Six lifetime kWh counters are now enabled by default so Home Assistant's **Energy dashboard** can run straight off selpi: **Export Energy Total** (grid export), **Battery Charge Total** / **Battery Discharge Total**, **AC Solar Energy Total**, **DC Energy In Total** and **Load Energy Total**. These are monotonic `total_increasing` counters — the form HA's long-term energy statistics want — and pair with the existing *…today* fields; grid import is the split *Grid Energy In* from 1.1.7. Existing installs keep whatever entities they already had; reflash the ESP / rebuild the add-on to get the new ones.
+- **Cleanup:** removed the unused `all_fields` option from the ESPHome component (it was never wired up; an ESP can't hold the whole catalog as live sensors — list extra fields under `fields:`). FIELDS.md reference regenerated from the current catalog.
+
 ## 1.1.7
 - **Grid vs generator energy (kWh).** Two new sensors — **Grid energy in** and **Generator energy in** — split the AC the SP PRO imports into what came from the **grid** vs a running **generator**, the same split as the existing *Grid/Generator Power In* but accumulated into lifetime kWh totals (Energy-dashboard friendly, `total_increasing`). It integrates the SP PRO's lifetime AC-input counter and attributes each increment to grid or generator by Generator Status + Output Mode (synchronised). Accumulated **statefully by the consumers** — the ESP firmware persists the totals to flash and the integration restores them across restarts (energy imported while down isn't mis-split); the add-on API stays stateless. Enabled by default, with distinct icons (grid-import tower / engine). Reflash the ESP and rebuild the add-on to pick up the new fields; no SP PRO behaviour change.
 

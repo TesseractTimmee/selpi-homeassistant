@@ -71,12 +71,12 @@ _Generated from the field catalog; do not edit by hand._
 
 | Field | Key | Unit | Default | System |
 |---|---|---|:---:|:---:|
-| AC Export kWh Total | `ac_exportk_wh_total_acc` | kWh |  | sum |
 | AC Input kWh Total | `ac_input_kwh_total_acc` | kWh |  | sum |
-| AC Load kWh Total | `ac_load_kwh_total_acc` | kWh |  | sum |
-| AC Solar kWh Total | `ac_solar_kacok_wh_total_acc` | kWh |  | sum |
+| AC Solar Energy Total | `ac_solar_kacok_wh_total_acc` | kWh | ✓ | sum |
+| Export Energy Total | `ac_exportk_wh_total_acc` | kWh | ✓ | sum |
 | Generator Energy In | `generator_energy_in` | kWh | ✓ | sum |
 | Grid Energy In | `grid_energy_in` | kWh | ✓ | sum |
+| Load Energy Total | `ac_load_kwh_total_acc` | kWh | ✓ | sum |
 
 ## Bms
 
@@ -99,6 +99,8 @@ _Generated from the field catalog; do not edit by hand._
 
 | Field | Key | Unit | Default | System |
 |---|---|---|:---:|:---:|
+| Battery Charge Total | `batt_in_kwh_total_acc` | kWh | ✓ | sum |
+| Battery Discharge Total | `batt_out_kwh_total_acc` | kWh | ✓ | sum |
 | Battery In kWh 30 Day | `batt_in_kwh30_day_acc` | kWh |  | sum |
 | Battery In kWh 30 Day Avg | `batt_in_kwh30_day_acc_avg` | kWh |  | sum |
 | Battery In kWh 365 Day | `batt_in_kwh365_day_acc` | kWh |  | sum |
@@ -108,7 +110,6 @@ _Generated from the field catalog; do not edit by hand._
 | Battery In kWh Previous | `batt_in_kwh_previous_acc` | kWh |  | sum |
 | Battery In kWh Resettable | `batt_in_kwh_resetable_acc` | kWh |  | sum |
 | Battery In kWh Resettable Avg | `batt_in_kwh_resetable_acc_avg` | kWh |  | sum |
-| Battery In kWh Total | `batt_in_kwh_total_acc` | kWh |  | sum |
 | Battery In kWh Year | `batt_in_kwh_year_acc` | kWh |  | sum |
 | Battery In kWh Year Avg | `batt_in_kwh_year_acc_avg` | kWh |  | sum |
 | Battery Out kWh 30 Day | `batt_out_kwh30_day_acc` | kWh |  | sum |
@@ -120,12 +121,11 @@ _Generated from the field catalog; do not edit by hand._
 | Battery Out kWh Previous | `batt_out_kwh_previous_acc` | kWh |  | sum |
 | Battery Out kWh Resettable | `batt_out_kwh_resetable_acc` | kWh |  | sum |
 | Battery Out kWh Resettable Avg | `batt_out_kwh_resetable_acc_avg` | kWh |  | sum |
-| Battery Out kWh Total | `batt_out_kwh_total_acc` | kWh |  | sum |
 | Battery Out kWh Year | `batt_out_kwh_year_acc` | kWh |  | sum |
 | Battery Out kWh Year Avg | `batt_out_kwh_year_acc_avg` | kWh |  | sum |
+| DC Energy In Total | `d_ck_wh_in` | kWh | ✓ | sum |
 | DC Shunt 1 Peak Power Previous | `dc_shunt1_peak_power_previous` | kW |  | — |
 | DC Shunt 2 Peak Power Previous | `dc_shunt2_peak_power_previous` | kW |  | — |
-| DC kWh In | `d_ck_wh_in` | kWh |  | sum |
 | DC kWh Net | `d_ck_wh_net` | kWh |  | sum |
 | DC kWh Out | `d_ck_wh_out` | kWh |  | sum |
 | Float Hours 30 Day | `float_hrs30_day_acc` | h |  | — |
