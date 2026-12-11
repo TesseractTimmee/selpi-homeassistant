@@ -11,7 +11,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/TesseractTimmee/selpi-homeassistant
-      ref: v1.1.11
+      ref: v1.1.12
       path: esphome/components
     components: [ sppro ]
 
@@ -73,13 +73,15 @@ sppro:
     - key: multi_ac_coupled_percent_l1
       name: "AC Coupled Solar Target"
       disabled_by_default: false
-    - key: multi_dc_solar_power_total
-      name: "DC Coupled Solar Power"
-      disabled_by_default: false
     - key: inverter_power_factor      # derived in the app from inverter real+reactive power
       disabled_by_default: false
     - key: ac_source_power_factor     # derived in the app from AC source real+reactive power
       disabled_by_default: false
+    - key: ac_source_apparent_power   # derived (kVA): completes the AC source real/reactive/apparent/PF set
+      disabled_by_default: false
+    # DC-coupled solar: read the shunt(s) configured as "Solar" - Shunt 1/2 Power and Shunt 1/2 Energy are now
+    # default fields. Sign is the raw SP LINK convention (shunt negative while charging); negate in the consumer
+    # if you want generation positive. (The old multi_dc_solar_power_total was a legacy powerchain aggregate.)
   proxy:                   # raw SP PRO frames over TCP, one client at a time
     port: 8899
     allowed_ips:           # read-only (login frames pass; log downloads allowed)
