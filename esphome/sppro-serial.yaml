@@ -50,7 +50,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/TesseractTimmee/selpi-homeassistant
-      ref: v1.1.10
+      #ref: v1.1.11        # tracks main; pin a tag (and drop refresh) for a frozen build
       path: esphome/components
     components: [ sppro ]
 
