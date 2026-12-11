@@ -11,7 +11,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/TesseractTimmee/selpi-homeassistant
-      ref: v1.1.10
+      ref: v1.1.11
       path: esphome/components
     components: [ sppro ]
 
@@ -69,6 +69,17 @@ sppro:
       id: f_mode
     - key: days_to_equalise
       id: f_dayseq
+    # extra (non-default) fields, enabled for the dashboards (merged onto the default set):
+    - key: multi_ac_coupled_percent_l1
+      name: "AC Coupled Solar Target"
+      disabled_by_default: false
+    - key: multi_dc_solar_power_total
+      name: "DC Coupled Solar Power"
+      disabled_by_default: false
+    - key: inverter_power_factor      # derived in the app from inverter real+reactive power
+      disabled_by_default: false
+    - key: ac_source_power_factor     # derived in the app from AC source real+reactive power
+      disabled_by_default: false
   proxy:                   # raw SP PRO frames over TCP, one client at a time
     port: 8899
     allowed_ips:           # read-only (login frames pass; log downloads allowed)
@@ -86,8 +97,6 @@ sppro:
     silence:
     identify:              # flash the unit's LEDs to locate it
   controls:                # state-aware: the state is the unit's, a press is sent only when it changes something
-    generator:             # kept but disabled by default -- prefer the button above (a short press cancels pre-sync)
-      disabled_by_default: true
     output:                # inverter output; off = IDLE (no AC output): disabled until enabled in HA, two requests
     equalise:              # equalise request: two long Generator presses
   status:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.11
+- **New field: AC Source Power Factor.** The power factor of the AC source (grid / generator) is now a first-class field, derived in the app from AC source real + reactive power (`abs(P)/√(P²+Q²)`, the same formula as the existing *Inverter Power Factor*), so it reads identically from the integration and the ESP. The SP PRO exposes no power-factor register of its own — only the inverter and AC source report reactive power, so those are the two power factors available: there is **no load power factor** (the unit reports load *real* power but no load reactive/apparent). It reads *unavailable* when there is no AC source (0/0). Reflash the ESP / rebuild the add-on to pick it up; no SP PRO behaviour change.
+- **ESP reference `sppro.yaml`:** demonstrates the 1.1.10 `fields:` merge by enabling four extra fields on top of the defaults — *AC Coupled Solar Target*, *DC Coupled Solar Power*, *Inverter Power Factor* and *AC Source Power Factor* — and drops the (disabled-by-default) generator *switch* from the example, keeping the generator button.
+
 ## 1.1.10
 - **Consistent control names across the integration and the ESP.** The generator / inverter-output / equalise controls, the front-panel buttons (Generator start-stop, Silence alarm, Inverter ON/IDLE) and Identify now take their display names from one shared source (`field_meta`, served over the add-on API and mirrored into the ESP firmware), so a given control is named identically whether it comes from the integration or the ESP. No entity-id change.
 - **ESP: add or annotate fields without re-listing the defaults.** The ESPHome component's `fields:` now *merges onto* the default set by default (`default: true`): list a default field only to attach an `id:` (e.g. for the onboard LCD) or override it, and list new keys to add them as (disabled-by-default) extras. Set `default: false` to make `fields:` the whole set, as before.
