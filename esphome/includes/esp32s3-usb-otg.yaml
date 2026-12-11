@@ -4,28 +4,30 @@ esphome:
   name: ${node_name}
   name_add_mac_suffix: false
   friendly_name: ${friendly_name}
-  project:                      # HA splits name at the dot -> device manufacturer "Selectronic", model "SP PRO".
-    name: "Selectronic.SP PRO"  # the exact product (SPMC482 ...) and Hardware Revision come through as the
-    version: "1"                # default-on "Model" / "Model Rating" / "Hardware Revision" diagnostic sensors.
-  on_boot:
-    - priority: 900   # before usb_host starts: route and power the USB-A host port
-      then:
-        - output.turn_on: usb_sel
-        - output.turn_on: dev_vbus_en
-        - output.turn_on: limit_en
 
 
 esp32:
-  board: esp32-s3-devkitc-1
+  board: esp32s3usbotg   # was esp32-s3-devkitc-1; same 8MB-QD/no-PSRAM silicon, but use the
+                         # board's own def in case the platform ever adds USB-OTG-specific behaviour.
   variant: ESP32S3
   framework:
-    type: esp-idf
+    type: esp-idf   # default version (5.5.6). NB: IDF 5.4.x won't build on ESPHome 2026.11
+                    # (wifi uses wifi_scan_config_t.coex_background_scan, IDF 5.5+ only).
+    sdkconfig_options:
+      # Free the USB-OTG PHY: the default SECONDARY console sits on USB-Serial-JTAG, which
+      # shares the GPIO19/20 USB pins with the OTG host controller. Logger uses UART0 anyway.
+      CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG: n
+      CONFIG_ESP_CONSOLE_SECONDARY_NONE: y
+      # Give the root-port reset extra settle time (IDF defaults are tight).
+      CONFIG_USB_HOST_DEBOUNCE_DELAY_MS: "500"
+      CONFIG_USB_HOST_RESET_HOLD_MS: "50"
+      CONFIG_USB_HOST_RESET_RECOVERY_MS: "500"
+      CONFIG_USB_HOST_SET_ADDR_RECOVERY_MS: "50"
 
 
 logger:
-  hardware_uart: UART0
-  level: DEBUG
-#  level: VERBOSE
+  hardware_uart: UART0   # console on UART0 (the USB-Serial-JTAG console is disabled above to free the OTG pins)
+  level: INFO            # no DEBUG: the USB link is up; raise to DEBUG only to debug it
 
 
 api:
@@ -62,19 +64,27 @@ time:
         - logger.log: "Synchronized system clock to SNTP"
 
 
-# Board power routing (ESP32-S3-USB-OTG user guide; check against the board revision):
-# USB_SEL GPIO18 high = USB-A host socket on the S3's USB pins; DEV_VBUS_EN GPIO12 high = USB-A 5 V
-# from the USB_DEV (power) input; LIMIT_EN GPIO17 high = its current limiter on.
-output:
+# Board power routing (ESP32-S3-USB-OTG user guide): USB_SEL GPIO18 high = USB-A host socket on the
+# S3's USB pins; DEV_VBUS_EN GPIO12 high = USB-A 5 V from the USB_DEV input; LIMIT_EN GPIO17 high =
+# its current limiter (MIC2005A) on. restore_mode: ALWAYS_ON latches each pin HIGH at component-setup
+# time (before usb_host inits) — THIS is what fixed "root port reset failed"; do not move back to an
+# on_boot block. internal: true keeps them out of HA; the re-enumerate button cycles them via switch.
+switch:
   - platform: gpio
     id: usb_sel
     pin: GPIO18
+    restore_mode: ALWAYS_ON
+    internal: true
   - platform: gpio
     id: dev_vbus_en
     pin: GPIO12
+    restore_mode: ALWAYS_ON
+    internal: true
   - platform: gpio
     id: limit_en
     pin: GPIO17
+    restore_mode: ALWAYS_ON
+    internal: true
 
 
 button:
@@ -113,3 +123,16 @@ binary_sensor:
   - id: device_status
     platform: status
     name: "Device Status"
+
+  # ESP32-S3-USB-OTG GPIO21 = 0VER_CURRENT (MIC2005A host-port limiter /FLG). Despite the user
+  # guide saying "high = overrun", in practice it reads HIGH when healthy and the fault is
+  # active-LOW, so inverted: true => this entity is on only on a real over-current trip.
+  - id: usb_overcurrent
+    platform: gpio
+    name: "USB Host Overcurrent"
+    entity_category: diagnostic
+    pin:
+      number: GPIO21
+      inverted: true
+      mode:
+        input: true

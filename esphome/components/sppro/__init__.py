@@ -50,6 +50,7 @@ DEPENDENCIES = ["uart"]
 AUTO_LOAD = ["button", "sensor", "switch", "text_sensor", "md5", "socket"]
 
 CONF_FIELDS = "fields"
+CONF_DEFAULT = "default"        # True: fields: merge onto the default set (augment/add). False: fields: is the whole set.
 CONF_FEATURES = "features"          # feature groups this unit has; the default field set drops fields needing others
 CONF_MAP_VERSION = "map_version"    # this unit's memory-map version; drops default fields that need a newer one
 FEATURES = ("ac_solar", "bms", "battery")   # mirrors sppro.live FEATURE_PROBE + batteryless
@@ -79,6 +80,19 @@ CONTROLS = {"generator": 0, "output": 1}
 # fields whose words the controls need polled (their switch state), plus what shows an equalise request
 CONTROL_KEYS = ["generator_status_from_led", "ac_out_status", "days_to_equalise"]
 BUTTONS = {"generator": 0, "on_idle": 1, "silence": 2, "identify": 4}   # "on" would be read as YAML true
+
+# Entity names for the controls/buttons. SINGLE SOURCE OF TRUTH is field_meta (synced from the selpi
+# app by tools/sync_fields.sh) — the SAME source the HA integration reads at /api/v1/info, so the ESP
+# firmware and the integration present identical names. Defaulted here when the device YAML gives no
+# `name:` (exactly as fields default from the catalog), so no per-farm YAML drifts them. ESP keys map
+# to the app's catalog keys: button `on_idle` -> "on", button `identify` -> IDENTIFY_META.
+BUTTON_NAMES = {"generator": field_meta.BUTTON_META["generator"]["name"],
+                "on_idle": field_meta.BUTTON_META["on"]["name"],
+                "silence": field_meta.BUTTON_META["silence"]["name"],
+                "identify": field_meta.IDENTIFY_META["name"]}
+CONTROL_NAMES = {"generator": field_meta.CONTROL_META["generator"]["name"],
+                 "output": field_meta.CONTROL_META["output"]["name"],
+                 "equalise": field_meta.CONTROL_META["equalise"]["name"]}
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 TABLE = json.load(open(os.path.join(_HERE, "live_fields.json"), encoding="utf-8"))
@@ -219,6 +233,28 @@ def _expand_entities(entries, prefix=""):
     return out
 
 
+def _merge_fields(default_entries, listed, include_default):
+    """Resolve a unit's field set. include_default=True (the default): the default set stands and `listed`
+    entries merge onto it - a listed entry whose key is already default augments that field (e.g. attaches an
+    `id:` for the LCD), a listed entry with a new key is appended as an extra. include_default=False: `listed`
+    is the whole set (defaults dropped). No `listed` either way -> just the default set."""
+    listed = listed or []
+    if not include_default:
+        return listed or default_entries
+    merged, order = {}, []
+    for d in default_entries:
+        merged[d[CONF_KEY]] = dict(d)
+        order.append(d[CONF_KEY])
+    for e in listed:
+        k = e[CONF_KEY]
+        if k in merged:
+            merged[k] = {**merged[k], **e}      # augment the default field
+        else:
+            merged[k] = dict(e)                 # extra beyond the default set
+            order.append(k)
+    return [merged[k] for k in order]
+
+
 def _build(config):
     """Assemble the internal unit list (single inverter = one L1 manager) + the System field set, and name
     adaptively: the phase is dropped when the whole site is one phase, the role when a phase has no worker."""
@@ -241,6 +277,7 @@ def _build(config):
     feats = config.get(CONF_FEATURES)          # None = keep all; a list gates the default field set
     mapv = config.get(CONF_MAP_VERSION)
     default_entries = [{CONF_KEY: k} for k in DEFAULT_FIELDS if _field_available(FIELDS[k], feats, mapv)]
+    top_default = config.get(CONF_DEFAULT, True)
 
     phases = {u[CONF_PHASE] for u in raw}
     multi_phase = len(phases) > 1
@@ -250,7 +287,7 @@ def _build(config):
         prefix = u[CONF_PHASE] if multi_phase else ""
         if phase_has_worker[u[CONF_PHASE]]:
             prefix = ("%s %s" % (prefix, u[CONF_ROLE].capitalize())).strip()
-        entries = u.get(CONF_FIELDS) or default_entries
+        entries = _merge_fields(default_entries, u.get(CONF_FIELDS), u.get(CONF_DEFAULT, top_default))
         units.append({CONF_PHASE: u[CONF_PHASE], CONF_ROLE: u[CONF_ROLE], CONF_SERIAL: u.get(CONF_SERIAL, 0),
                       "_entities": _expand_entities(entries, prefix)})
 
@@ -260,8 +297,9 @@ def _build(config):
     config["_system"] = []
     sysc = config.get(CONF_SYSTEM, config["_multi"])    # default: on when multi, off when single
     if config["_multi"] and sysc not in (False, None):
-        entries = (sysc.get(CONF_FIELDS) if isinstance(sysc, dict) and sysc.get(CONF_FIELDS) else
-                   default_entries)
+        syslist = sysc.get(CONF_FIELDS) if isinstance(sysc, dict) else None
+        sysinc = sysc.get(CONF_DEFAULT, top_default) if isinstance(sysc, dict) else top_default
+        entries = _merge_fields(default_entries, syslist, sysinc)
         entries = [e for e in entries if _aggregation(FIELDS[e[CONF_KEY]]["unit"], e[CONF_KEY])
                    and not FIELDS[e[CONF_KEY]].get("accumulate")]   # roll-up-able, but not the stateful accumulators
         config["_system"] = _expand_entities(entries, "")
@@ -288,14 +326,25 @@ CLOCK_SCHEMA = cv.Schema({
 })
 
 
+def _named(name, schema):
+    """Fill the canonical entity name (from field_meta, via BUTTON_NAMES/CONTROL_NAMES) when the device
+    YAML gives none, BEFORE ESPHome's 'name or id required' check runs inside the entity schema. So the
+    name is single-sourced and no per-farm YAML has to (or should) set it."""
+    def add(conf):
+        conf = dict(conf or {})
+        conf.setdefault(CONF_NAME, name)
+        return conf
+    return cv.All(add, schema)
+
+
 BUTTONS_SCHEMA = cv.Schema({
-    cv.Optional("generator"): button.button_schema(SpProButton, icon="mdi:engine"),
-    cv.Optional("silence"): button.button_schema(SpProButton, icon="mdi:volume-off"),
+    cv.Optional("generator"): _named(BUTTON_NAMES["generator"], button.button_schema(SpProButton, icon="mdi:engine")),
+    cv.Optional("silence"): _named(BUTTON_NAMES["silence"], button.button_schema(SpProButton, icon="mdi:volume-off")),
     # identify: flash the SP PRO's front panel LEDs to locate it (benign momentary write, no passcode)
-    cv.Optional("identify"): button.button_schema(SpProButton, icon="mdi:led-on"),
+    cv.Optional("identify"): _named(BUTTON_NAMES["identify"], button.button_schema(SpProButton, icon="mdi:led-on")),
     # ON <-> IDLE cuts the AC output: off in HA until enabled, and two presses within 30 s
-    cv.Optional("on_idle"): button.button_schema(SpProButton, icon="mdi:power", entity_category=ENTITY_CATEGORY_CONFIG)
-    .extend({cv.Optional("disabled_by_default", default=True): cv.boolean}),
+    cv.Optional("on_idle"): _named(BUTTON_NAMES["on_idle"], button.button_schema(SpProButton, icon="mdi:power", entity_category=ENTITY_CATEGORY_CONFIG)
+    .extend({cv.Optional("disabled_by_default", default=True): cv.boolean})),
 })
 
 
@@ -307,15 +356,15 @@ def _no_restore(config):
 
 
 CONTROLS_SCHEMA = cv.Schema({
-    cv.Optional("generator"): cv.All(switch.switch_schema(SpProSwitch, icon="mdi:engine",
-                                                          default_restore_mode="DISABLED"), _no_restore),
+    cv.Optional("generator"): _named(CONTROL_NAMES["generator"], cv.All(switch.switch_schema(SpProSwitch, icon="mdi:engine",
+                                                          default_restore_mode="DISABLED"), _no_restore)),
     # IDLE cuts the AC output: off in HA until enabled, and turning off takes two requests within 30 s
-    cv.Optional("output"): cv.All(switch.switch_schema(SpProSwitch, icon="mdi:power",
+    cv.Optional("output"): _named(CONTROL_NAMES["output"], cv.All(switch.switch_schema(SpProSwitch, icon="mdi:power",
                                                        entity_category=ENTITY_CATEGORY_CONFIG,
                                                        default_restore_mode="DISABLED")
                                   .extend({cv.Optional("disabled_by_default", default=True): cv.boolean}),
-                                  _no_restore),
-    cv.Optional("equalise"): button.button_schema(SpProButton, icon="mdi:battery-sync"),
+                                  _no_restore)),
+    cv.Optional("equalise"): _named(CONTROL_NAMES["equalise"], button.button_schema(SpProButton, icon="mdi:battery-sync")),
 })
 
 
@@ -324,9 +373,11 @@ UNIT_SCHEMA = cv.Schema({
     cv.Optional(CONF_ROLE, default="manager"): cv.one_of(*ROLES, lower=True),
     cv.Optional(CONF_SERIAL): cv.positive_int,      # pin a specific inverter (needed for 2+ workers on a phase)
     cv.Optional(CONF_FIELDS): cv.ensure_list(_field_entry),
+    cv.Optional(CONF_DEFAULT): cv.boolean,          # per-unit override of the top-level `default:`
 })
-# system: true/false, or a dict with its own `fields:` (only aggregatable fields are kept)
-SYSTEM_SCHEMA = cv.Any(cv.boolean, cv.Schema({cv.Optional(CONF_FIELDS): cv.ensure_list(_field_entry)}))
+# system: true/false, or a dict with its own `fields:`/`default:` (only aggregatable fields are kept)
+SYSTEM_SCHEMA = cv.Any(cv.boolean, cv.Schema({cv.Optional(CONF_FIELDS): cv.ensure_list(_field_entry),
+                                              cv.Optional(CONF_DEFAULT): cv.boolean}))
 
 
 def _proxy_sockets(config):
@@ -342,6 +393,7 @@ CONFIG_SCHEMA = cv.All(
         cv.Required(CONF_PASSWORD): cv.string,
         cv.Optional(CONF_TIMEOUT, default="1500ms"): cv.positive_time_period_milliseconds,
         cv.Optional(CONF_FIELDS): cv.ensure_list(_field_entry),          # single inverter (shorthand for one unit)
+        cv.Optional(CONF_DEFAULT, default=True): cv.boolean,             # fields: merges onto the default set (vs replaces)
         cv.Optional(CONF_UNITS): cv.ensure_list(UNIT_SCHEMA),            # Powerchain: one block per inverter
         cv.Optional(CONF_SYSTEM): SYSTEM_SCHEMA,                          # whole-site totals device
         cv.Optional(CONF_ALLOW_VERSION_MISMATCH, default=False): cv.boolean,

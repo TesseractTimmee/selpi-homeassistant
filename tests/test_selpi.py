@@ -16,7 +16,10 @@ from custom_components.selpi.const import CONF_ADDON_SLUG, CONF_SCAN_INTERVAL, C
 BASE = "http://local-selpi:8100/api/v1"
 INFO = {"id": "unit123", "connection": "SelectLive", "scan_interval": 60, "model": "SPMC482",
         "manufacturer": "Selectronic", "serial": "SN-TEST-001", "firmware": "15.47",
-        "versions": {"memory_map": 31}, "version_problems": [], "buttons": ["generator", "silence", "on"]}
+        "versions": {"memory_map": 31}, "version_problems": [],
+        "buttons": {"generator": {"name": "Generator start-stop", "icon": "mdi:engine"},
+                    "silence": {"name": "Silence alarm", "icon": "mdi:volume-off"},
+                    "on": {"name": "Inverter ON-IDLE (long press)", "icon": "mdi:power"}}}
 FIELDS = [
     {"key": "load_ac_power", "name": "Load power", "unit": "kW", "kind": "number", "default": True,
      "device_class": "power", "state_class": "measurement", "precision": 3, "category": None, "note": ""},
@@ -204,7 +207,9 @@ async def test_on_button_disabled_and_needs_a_second_press(hass: HomeAssistant, 
     assert len(on_calls()) == 1 and on_calls()[0].query.get("confirm") == "outage"
 
 
-CTRL_INFO = {**INFO, "controls": ["equalise", "generator", "output"]}
+CTRL_INFO = {**INFO, "controls": {"equalise": {"name": "Request equalise", "icon": "mdi:battery-sync"},
+                                  "generator": {"name": "Generator", "icon": "mdi:engine"},
+                                  "output": {"name": "Inverter output", "icon": "mdi:power"}}}
 CTRL_VALUES = {**VALUES, "values": {**VALUES["values"], "generator_status_from_led": "Not Running"}}
 
 

@@ -19,6 +19,14 @@ from .entity import SelpiEntity
 IDLE_CONFIRM_SECONDS = 30
 
 
+def control_name(entry: SelpiConfigEntry, key: str) -> str:
+    """Display name for a control, from the app's /api/v1/info (single source in the selpi field_meta,
+    shared with the ESP firmware). Falls back to a title-cased key only if an older add-on omits it."""
+    meta = entry.runtime_data.info.get("controls") or {}
+    m = meta.get(key) if isinstance(meta, dict) else None
+    return (m or {}).get("name") or key.replace("_", " ").capitalize()
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: SelpiConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     controls = entry.runtime_data.info.get("controls") or []
@@ -100,7 +108,7 @@ class SelpiGeneratorSwitch(_StateSwitch):
 
     def __init__(self, entry: SelpiConfigEntry) -> None:
         super().__init__(entry, "control_generator")
-        self._attr_name = "Generator"
+        self._attr_name = control_name(entry, "generator")
 
 
 class SelpiOutputSwitch(_StateSwitch):
@@ -120,7 +128,7 @@ class SelpiOutputSwitch(_StateSwitch):
 
     def __init__(self, entry: SelpiConfigEntry) -> None:
         super().__init__(entry, "control_output")
-        self._attr_name = "Inverter output"
+        self._attr_name = control_name(entry, "output")
         self._asked_at = 0.0
 
     async def async_turn_off(self, **kwargs: Any) -> None:

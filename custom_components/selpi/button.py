@@ -20,13 +20,13 @@ from .entity import SelpiEntity
 async def async_setup_entry(hass: HomeAssistant, entry: SelpiConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     info = entry.runtime_data.info
-    buttons = info.get("buttons") or []
-    controls = info.get("controls") or []
+    buttons = info.get("buttons") or {}
+    controls = info.get("controls") or {}
     entities: list[ButtonEntity] = [SelpiBackupButton(entry)]
     # Generator is always a momentary button (a short press, as SP LINK's Quick View sends it); the
     # state-aware Generator switch (switch.py) is kept but disabled by default. Likewise the ON/IDLE long
     # press is always offered as a button (disabled by default), alongside the output switch when present.
-    entities += [SelpiPanelButton(entry, b) for b in buttons if b in PANEL_BUTTONS]
+    entities += [SelpiPanelButton(entry, b) for b in buttons if b != "on"]
     if "on" in buttons:
         entities.append(SelpiOnButton(entry))
     if "equalise" in controls:
@@ -43,11 +43,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: SelpiConfigEntry,
     async_add_entities(entities)
 
 
-# front panel buttons the app may offer: key -> (name, icon)
-PANEL_BUTTONS = {
-    "generator": ("Generator start/stop", "mdi:engine"),
-    "silence": ("Silence alarm", "mdi:volume-off"),
-}
+def meta(entry, section: str, key: str | None = None) -> dict:
+    """Display name/icon from the app's /api/v1/info (single source in the selpi field_meta, shared with
+    the ESP firmware). `section` is "buttons"/"controls" (then `key`) or "identify" (a dict itself)."""
+    sec = entry.runtime_data.info.get(section) or {}
+    if key is None:
+        return sec if isinstance(sec, dict) else {}
+    return (sec.get(key) if isinstance(sec, dict) else None) or {}
 
 
 ON_CONFIRM_SECONDS = 30
@@ -66,7 +68,7 @@ class SelpiOnButton(SelpiEntity, ButtonEntity):
 
     def __init__(self, entry: SelpiConfigEntry) -> None:
         super().__init__(entry, "panel_on")
-        self._attr_name = "Inverter ON/IDLE (long press)"
+        self._attr_name = meta(entry, "buttons", "on").get("name") or "Inverter ON/IDLE"
         self._client = entry.runtime_data.client
         self._asked_at = 0.0
 
@@ -93,7 +95,9 @@ class SelpiPanelButton(SelpiEntity, ButtonEntity):
     def __init__(self, entry: SelpiConfigEntry, button: str) -> None:
         super().__init__(entry, f"panel_{button}")
         self._button = button
-        self._attr_name, self._attr_icon = PANEL_BUTTONS[button]
+        m = meta(entry, "buttons", button)
+        self._attr_name = m.get("name") or button.replace("_", " ").title()
+        self._attr_icon = m.get("icon")
         self._client = entry.runtime_data.client
 
     async def async_press(self) -> None:
@@ -112,7 +116,7 @@ class SelpiEqualiseButton(SelpiEntity, ButtonEntity):
 
     def __init__(self, entry: SelpiConfigEntry) -> None:
         super().__init__(entry, "control_equalise")
-        self._attr_name = "Request equalise"
+        self._attr_name = meta(entry, "controls", "equalise").get("name") or "Request equalise"
         self._client = entry.runtime_data.client
 
     async def async_press(self) -> None:
@@ -132,7 +136,7 @@ class SelpiIdentifyButton(SelpiEntity, ButtonEntity):
 
     def __init__(self, entry: SelpiConfigEntry, unit) -> None:
         super().__init__(entry, "identify", unit=unit)
-        self._attr_name = "Identify (flash LEDs)"
+        self._attr_name = meta(entry, "identify").get("name") or "Identify"
         self._unit = unit
         self._client = entry.runtime_data.client
 

@@ -38,9 +38,15 @@ and publishes sensors to Home Assistant through the ESPHome API. No Modbus, no M
   **button** and keeps the state-aware **switch disabled by default**. The `output` (ON↔IDLE) control has no such
   caveat — it is an ordinary state toggle — but is likewise disabled by default because switching to IDLE cuts AC output.
 - Entities: the default field set (61: powers, voltages, SoC, temperatures, today's + lifetime energies, status
-  texts, digital inputs 1–4), plus Link status / Unit versions / Link errors. Add others with `fields:` (keys from
-  `selpi live --list`), each a key or `{key: ..., name: ..., <sensor options>}`. (An ESP can't hold the whole
-  catalog as live sensors, so there is no "all fields" switch — list the ones you want.)
+  texts, digital inputs 1–4), plus Link status / Unit versions / Link errors — the same default set as the HA
+  integration. Add others with `fields:` (keys from `selpi live --list`), each a key or
+  `{key: ..., name: ..., <sensor options>}`. (An ESP can't hold the whole catalog as live sensors, so there is
+  no "all fields" switch — list the ones you want.)
+- `fields:` **merges onto the default set** by default (`default: true`): an entry whose key is already default
+  augments that field (e.g. attach an `id:` for the LCD, or override `name:`), and an entry with a new key is
+  added as an extra (disabled by default, like the integration). So you add/annotate fields without re-listing
+  the defaults. Set `default: false` to make `fields:` the whole set (defaults dropped). On a Powerchain, put
+  `default:` on a `units:`/`system:` block to override the top-level value for that one.
 
 ## Files
 - `sppro.yaml` + `includes/esp32s3-usb-otg.yaml`: an example device (ESP32-S3-USB-OTG + ADuM3160 USB
