@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.13
+- **Shunt energy is now `total`, not `total_increasing`.** A shunt's energy direction depends on its configured purpose (a *Solar* shunt charges and counts *down*; a *Load* shunt discharges and counts *up*), so `total_increasing` wrongly flagged a Solar shunt's steady decrease as meter resets — spamming warnings and corrupting long-term statistics. The shunt kWh accumulators now use the bidirectional `total` state class (matching the `net` meters). Load/grid/inverter energy totals are unchanged. Reflash the ESP / rebuild the add-on to apply.
+
 ## 1.1.12
 - **New field: AC Source Apparent Power (kVA).** Derived in the app from AC source real + reactive power (`√(P²+Q²)`, the same basis as *Inverter Apparent Power*), completing the AC source **real / reactive / apparent / power-factor** set. Off by default (enable per-config, like the power factors); unlike power factor it reads a valid `0` when there is no source rather than *unavailable*.
 - **Shunt power & energy enabled by default.** *Shunt 2 Power*, *Shunt 1 Energy* and *Shunt 2 Energy* are now default-enabled (joining the already-default *Shunt 1 Power* and *Load Energy*). The shunt kWh totals are `total_increasing` lifetime meters. DC-coupled solar is read from the shunt(s) configured as *Solar* (the shunt power/energy), rather than a dedicated field — a shunt's purpose (Solar / Wind / Load / …) is site configuration, so the consumer applies the sign/label.
