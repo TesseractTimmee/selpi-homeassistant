@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.10
+- **Consistent control names across the integration and the ESP.** The generator / inverter-output / equalise controls, the front-panel buttons (Generator start-stop, Silence alarm, Inverter ON/IDLE) and Identify now take their display names from one shared source (`field_meta`, served over the add-on API and mirrored into the ESP firmware), so a given control is named identically whether it comes from the integration or the ESP. No entity-id change.
+- **ESP: add or annotate fields without re-listing the defaults.** The ESPHome component's `fields:` now *merges onto* the default set by default (`default: true`): list a default field only to attach an `id:` (e.g. for the onboard LCD) or override it, and list new keys to add them as (disabled-by-default) extras. Set `default: false` to make `fields:` the whole set, as before.
+- **ESP USB-host bridge working.** The ESP32-S3-USB-OTG bridge on the SP PRO's USB port now reads reliably — host-port power is latched at component setup (fixes "root port reset failed"), on IDF 5.5.6 with the USB-Serial-JTAG console freed and an over-current diagnostic on GPIO21.
+- **Fix:** the **Solar Hybrid Priority** sensor now shows its solar-power icon (a stale icon key pointed at a non-existent field). No SP PRO behaviour change; reflash the ESP / rebuild the add-on to pick up the ESP/control changes.
+
 ## 1.1.9
 - **Inverter ON/IDLE now offered as both a button and a switch.** The momentary **Inverter ON/IDLE (long press)** button is shown alongside the state-aware **Inverter output** switch (previously the button was hidden whenever the output switch existed). Both are **disabled by default** — enable whichever you prefer; switching to IDLE cuts AC output, so neither is on until you turn it on. Mirrors the generator button/switch pairing.
 - **Docs:** documented that the generator soft start/stop — the `generator` button *and* switch — is a short press that **cancels the Pre-synchronised Warm Up** (confirmed on-unit), so it's a manual/emergency start, not the sequence-managed control; for routine on/off drive the SP PRO's GeneratorRemoteStart input (DI2) from a relay (see the ESPHome component README). Removed the unused `all_fields` option from the ESP component/docs.
