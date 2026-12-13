@@ -4,7 +4,7 @@ Every field selpi reads from the SP PRO, as served at `/api/v1/fields`. **Defaul
 
 _Generated from the field catalog; do not edit by hand._
 
-**399 fields** across 14 screens.
+**401 fields** across 14 screens.
 
 ## ACHistorySubTab
 
@@ -149,6 +149,7 @@ _Generated from the field catalog; do not edit by hand._
 | Inverter DC kWh Total | `inverter_d_ck_wh_total_acc` | kWh |  | sum |
 | Inverter DC kWh Year | `inverter_d_ck_wh_year_acc` | kWh |  | sum |
 | Inverter DC kWh Year Avg | `inverter_d_ck_wh_year_acc_avg` | kWh |  | sum |
+| Shunt 1 Energy | `shunt1k_wh_total_acc` | kWh | ✓ | sum |
 | Shunt 1 kWh 30 Day | `shunt1k_wh30_day_acc` | kWh |  | sum |
 | Shunt 1 kWh 30 Day Avg | `shunt1k_wh30_day_acc_avg` | kWh |  | sum |
 | Shunt 1 kWh 365 Day | `shunt1k_wh365_day_acc` | kWh |  | sum |
@@ -158,9 +159,9 @@ _Generated from the field catalog; do not edit by hand._
 | Shunt 1 kWh Previous | `shunt1k_wh_previous_acc` | kWh |  | sum |
 | Shunt 1 kWh Resettable | `shunt1k_wh_resetable_acc` | kWh |  | sum |
 | Shunt 1 kWh Resettable Avg | `shunt1k_wh_resetable_acc_avg` | kWh |  | sum |
-| Shunt 1 kWh Total | `shunt1k_wh_total_acc` | kWh |  | sum |
 | Shunt 1 kWh Year | `shunt1k_wh_year_acc` | kWh |  | sum |
 | Shunt 1 kWh Year Avg | `shunt1k_wh_year_acc_avg` | kWh |  | sum |
+| Shunt 2 Energy | `shunt2k_wh_total_acc` | kWh | ✓ | sum |
 | Shunt 2 kWh 30 Day | `shunt2k_wh30_day_acc` | kWh |  | sum |
 | Shunt 2 kWh 30 Day Avg | `shunt2k_wh30_day_acc_avg` | kWh |  | sum |
 | Shunt 2 kWh 365 Day | `shunt2k_wh365_day_acc` | kWh |  | sum |
@@ -170,7 +171,6 @@ _Generated from the field catalog; do not edit by hand._
 | Shunt 2 kWh Previous | `shunt2k_wh_previous_acc` | kWh |  | sum |
 | Shunt 2 kWh Resettable | `shunt2k_wh_resetable_acc` | kWh |  | sum |
 | Shunt 2 kWh Resettable Avg | `shunt2k_wh_resetable_acc_avg` | kWh |  | sum |
-| Shunt 2 kWh Total | `shunt2k_wh_total_acc` | kWh |  | sum |
 | Shunt 2 kWh Year | `shunt2k_wh_year_acc` | kWh |  | sum |
 | Shunt 2 kWh Year Avg | `shunt2k_wh_year_acc_avg` | kWh |  | sum |
 | Time Float Achieved Previous | `time_float_achieved_previous` |  |  | — |
@@ -248,7 +248,7 @@ _Generated from the field catalog; do not edit by hand._
 | Shunt 1 Amps | `shunt1_amps` | A |  | sum |
 | Shunt 1 Power | `shunt1_power` | kW | ✓ | sum |
 | Shunt 2 Amps | `shunt2_amps` | A |  | sum |
-| Shunt 2 Power | `shunt2_power` | kW |  | sum |
+| Shunt 2 Power | `shunt2_power` | kW | ✓ | sum |
 | Solar Hybrid Priority | `sys_reg_active_schedule` |  | ✓ | — |
 | System Regulation Charge Power Limit | `sys_reg_charge_power_limit` | kW |  | — |
 | System Regulation Charger Status | `sys_reg_charger_status` |  |  | — |
@@ -317,7 +317,9 @@ _Generated from the field catalog; do not edit by hand._
 | Field | Key | Unit | Default | System |
 |---|---|---|:---:|:---:|
 | AC Input From Generator | `ac_input_from_generator` |  |  | — |
+| AC Source Apparent Power | `ac_source_apparent_power` | kVA |  | sum |
 | AC Source Power | `ac_source_power` | kW | ✓ | sum |
+| AC Source Power Factor | `ac_source_power_factor` |  |  | — |
 | AC Source Power In | `ac_source_power_in` | kW | ✓ | sum |
 | AC Source Power Out | `ac_source_power_out` | kW | ✓ | sum |
 | AC Source Reactive Power | `ac_source_reactive_power` | kvar | ✓ | sum |

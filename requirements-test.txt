@@ -1,0 +1,10 @@
+# Pinned test toolchain for the selpi Home Assistant integration.
+#
+# Why pins: the tests run against pytest-homeassistant-custom-component, which tracks a specific
+# Home Assistant core release. A fresh venv with no pins pulls *today's* Home Assistant, which drifts
+# from what these tests target and fails ~3 of the control/button tests — a test-environment issue,
+# not a product bug. This set is verified green (tests/ = 20 passed). Bump it deliberately (re-run
+# the tests and update the assertions if HA changed behaviour), never by accident.
+homeassistant==2026.10.4
+pytest-homeassistant-custom-component==0.13.375
+pytest-asyncio==1.4.0

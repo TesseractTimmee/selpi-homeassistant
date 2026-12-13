@@ -14,17 +14,21 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import SelpiError
 from .coordinator import SelpiConfigEntry
-from .entity import SelpiEntity
+from .entity import SelpiEntity, classify
 
 IDLE_CONFIRM_SECONDS = 30
 
 
-def control_name(entry: SelpiConfigEntry, key: str) -> str:
-    """Display name for a control, from the app's /api/v1/info (single source in the selpi field_meta,
-    shared with the ESP firmware). Falls back to a title-cased key only if an older add-on omits it."""
+def control_meta(entry: SelpiConfigEntry, key: str) -> dict:
+    """A control's metadata from the app's /api/v1/info — the single source being the selpi field_meta
+    catalog, shared with the ESP firmware (name, icon, entity_category, enabled_default)."""
     meta = entry.runtime_data.info.get("controls") or {}
-    m = meta.get(key) if isinstance(meta, dict) else None
-    return (m or {}).get("name") or key.replace("_", " ").capitalize()
+    return (meta.get(key) if isinstance(meta, dict) else None) or {}
+
+
+def control_name(entry: SelpiConfigEntry, key: str) -> str:
+    """Display name for a control; falls back to a title-cased key only if an older add-on omits it."""
+    return control_meta(entry, key).get("name") or key.replace("_", " ").capitalize()
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SelpiConfigEntry,
@@ -99,16 +103,15 @@ class SelpiGeneratorSwitch(_StateSwitch):
     press cancels the Pre-synchronised Warm Up; persistent on/off level control belongs on the remote-start
     input (DI2 / GeneratorRemoteStart), not this switch."""
 
-    _attr_entity_registry_enabled_default = False
     _state_key = "generator_status_from_led"
     _control = "generator"
     _on_labels = frozenset({"Running", "Starting"})
     _off_state = "off"
-    _attr_icon = "mdi:engine"
 
     def __init__(self, entry: SelpiConfigEntry) -> None:
         super().__init__(entry, "control_generator")
         self._attr_name = control_name(entry, "generator")
+        classify(self, control_meta(entry, "generator"), enabled_default=False)
 
 
 class SelpiOutputSwitch(_StateSwitch):
@@ -121,14 +124,13 @@ class SelpiOutputSwitch(_StateSwitch):
     _control = "output"
     _on_labels = frozenset({"On", "Econo", "Sync"})
     _off_state = "idle"
-    _attr_icon = "mdi:power"
-    # A control, not device configuration: shown in Controls. Kept safe by being disabled by default and needing
-    # a second toggle-off within 30 s to actually idle the inverter.
-    _attr_entity_registry_enabled_default = False
+    # A control, not device configuration: shown in Controls (entity_category from the catalog). Kept safe by being
+    # disabled by default and needing a second toggle-off within 30 s to actually idle the inverter.
 
     def __init__(self, entry: SelpiConfigEntry) -> None:
         super().__init__(entry, "control_output")
         self._attr_name = control_name(entry, "output")
+        classify(self, control_meta(entry, "output"), enabled_default=False)
         self._asked_at = 0.0
 
     async def async_turn_off(self, **kwargs: Any) -> None:

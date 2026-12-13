@@ -4,11 +4,27 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.const import EntityCategory
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_ADDON_SLUG, DOMAIN
 from .coordinator import SelpiConfigEntry, SelpiCoordinator
+
+_CATEGORY = {"config": EntityCategory.CONFIG, "diagnostic": EntityCategory.DIAGNOSTIC}
+
+
+def classify(entity: Any, meta: dict, *, enabled_default: bool = True) -> None:
+    """Apply a control/button's presentation from the add-on's /api/v1/info — the single source being the
+    selpi field_meta catalog, shared with the ESP firmware — so each control is classified identically in
+    both. Sets icon, HA entity_category (None in the catalog -> a Control, no category) and enabled-by-
+    default. `enabled_default` is the fallback used only if an older add-on omits the field."""
+    if meta.get("icon"):
+        entity._attr_icon = meta["icon"]
+    cat = _CATEGORY.get(meta.get("category"))
+    if cat is not None:
+        entity._attr_entity_category = cat
+    entity._attr_entity_registry_enabled_default = bool(meta.get("enabled_default", enabled_default))
 
 
 def device_info(entry: SelpiConfigEntry, unit: Any = None) -> DeviceInfo:

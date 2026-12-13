@@ -7,7 +7,7 @@ own protocol (the one SP LINK uses). Built on [selpi](https://github.com/Tessera
 | Part | Folder | What it does |
 |---|---|---|
 | **App** (Settings → Apps) | `selpi/` | Talks to the SP PRO via Select.Live, a TCP serial bridge / the ESPHome link, or USB/serial on the HA machine. Web page with every live value and setting, daily config backups, log downloads, clock sync, optional SP LINK proxy. API for the integration. |
-| **Integration** (Marketplace) | `custom_components/selpi` | The SP PRO as an HA device: sensors for the live values (39 on by default, ~276 available), link status, clock drift, last backup, a backup button. Found automatically when the app runs. |
+| **Integration** (Marketplace) | `custom_components/selpi` | The SP PRO as an HA device: sensors for the live values (64 on by default, ~337 available), link status, clock drift, last backup, a backup button, and guarded controls (generator start/stop, inverter output, equalise, identify — most disabled by default). Found automatically when the app runs. |
 | **ESPHome component** | `esphome/` | ESP32-S3 on the SP PRO's USB port: local link without Select.Live, frame proxy for the app and SP LINK, clock sync. |
 
 **Powerchain (multiple inverters):** each inverter appears as its own HA device ("L1 Manager", …) under a
@@ -33,10 +33,15 @@ With the ESP, skip the integration (or leave its entities disabled), or HA gets 
    download **selpi**, restart Home Assistant. Then accept "SP PRO discovered" in Settings → Devices & services.
 3. **ESPHome (optional hardware):** see [`esphome/README.md`](esphome/README.md).
 
-Read-only by design: nothing here changes inverter settings (except the clock, when you turn clock sync on).
+Safe by default: live sensors are read-only, and the control entities that change inverter operation
+(generator start/stop, inverter output, equalise) ship **disabled** — enable the ones you want, and the
+output / ON-IDLE controls need a confirming second action. Configuration and service-setting writes live in
+the **app** and are opt-in (`allow_config_writes`); clock sync is the only on-by-default write to the inverter.
 
 ## Development
-- Integration tests: `pytest` (needs `pytest-homeassistant-custom-component`).
+- Integration tests: `python -m venv .venv && . .venv/bin/activate && pip install -r requirements-test.txt && pytest`.
+  The pins in `requirements-test.txt` matter: an unpinned fresh venv pulls the latest Home Assistant, which
+  drifts from what the tests target and fails ~3 control/button tests (a test-env issue, not a product bug).
 - `tools/deploy_dev.sh`: copy the integration straight to a test HA over ssh (`HA=user@host`).
 - `tools/sync_fields.sh`: refresh the ESPHome component's field tables from the selpi fork at `SELPI_REF`.
 - **Releases move in lockstep:** the app tag, `SELPI_REF` in `selpi/Dockerfile`, `selpi/config.yaml`

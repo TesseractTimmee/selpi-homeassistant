@@ -81,18 +81,18 @@ CONTROLS = {"generator": 0, "output": 1}
 CONTROL_KEYS = ["generator_status_from_led", "ac_out_status", "days_to_equalise"]
 BUTTONS = {"generator": 0, "on_idle": 1, "silence": 2, "identify": 4}   # "on" would be read as YAML true
 
-# Entity names for the controls/buttons. SINGLE SOURCE OF TRUTH is field_meta (synced from the selpi
-# app by tools/sync_fields.sh) — the SAME source the HA integration reads at /api/v1/info, so the ESP
-# firmware and the integration present identical names. Defaulted here when the device YAML gives no
-# `name:` (exactly as fields default from the catalog), so no per-farm YAML drifts them. ESP keys map
-# to the app's catalog keys: button `on_idle` -> "on", button `identify` -> IDENTIFY_META.
-BUTTON_NAMES = {"generator": field_meta.BUTTON_META["generator"]["name"],
-                "on_idle": field_meta.BUTTON_META["on"]["name"],
-                "silence": field_meta.BUTTON_META["silence"]["name"],
-                "identify": field_meta.IDENTIFY_META["name"]}
-CONTROL_NAMES = {"generator": field_meta.CONTROL_META["generator"]["name"],
-                 "output": field_meta.CONTROL_META["output"]["name"],
-                 "equalise": field_meta.CONTROL_META["equalise"]["name"]}
+# Presentation for the controls/buttons: name, icon, entity-category AND enabled-by-default. SINGLE
+# SOURCE OF TRUTH is field_meta (synced from the selpi app by tools/sync_fields.sh) — the SAME source the
+# HA integration reads at /api/v1/info, so the ESP firmware and the integration present each control
+# identically (classification included). Defaulted here when the device YAML gives no `name:`, so no
+# per-farm YAML drifts them. ESP keys map to the app's catalog keys: `on_idle` -> "on", `identify` -> IDENTIFY.
+_BTN_META = {"generator": field_meta.BUTTON_META["generator"],
+             "on_idle":   field_meta.BUTTON_META["on"],
+             "silence":   field_meta.BUTTON_META["silence"],
+             "identify":  field_meta.IDENTIFY_META}
+_CTL_META = {"generator": field_meta.CONTROL_META["generator"],
+             "output":    field_meta.CONTROL_META["output"],
+             "equalise":  field_meta.CONTROL_META["equalise"]}
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 TABLE = json.load(open(os.path.join(_HERE, "live_fields.json"), encoding="utf-8"))
@@ -327,9 +327,9 @@ CLOCK_SCHEMA = cv.Schema({
 
 
 def _named(name, schema):
-    """Fill the canonical entity name (from field_meta, via BUTTON_NAMES/CONTROL_NAMES) when the device
-    YAML gives none, BEFORE ESPHome's 'name or id required' check runs inside the entity schema. So the
-    name is single-sourced and no per-farm YAML has to (or should) set it."""
+    """Fill the canonical entity name (from the field_meta catalog) when the device YAML gives none,
+    BEFORE ESPHome's 'name or id required' check runs inside the entity schema. So the name is
+    single-sourced and no per-farm YAML has to (or should) set it."""
     def add(conf):
         conf = dict(conf or {})
         conf.setdefault(CONF_NAME, name)
@@ -337,14 +337,39 @@ def _named(name, schema):
     return cv.All(add, schema)
 
 
+# icon, entity-category and enabled-by-default are single-sourced from the field_meta catalog too (not
+# just the name), so each control is classified identically on the ESP and in the HA integration.
+_CTRL_CATEGORY = {"config": ENTITY_CATEGORY_CONFIG, "diagnostic": ENTITY_CATEGORY_DIAGNOSTIC}
+
+
+def _schema_kw(m):
+    kw = {}
+    if m.get("icon"):
+        kw["icon"] = m["icon"]
+    cat = _CTRL_CATEGORY.get(m.get("category"))
+    if cat is not None:
+        kw["entity_category"] = cat
+    return kw
+
+
+def _enabled(schema, m):
+    # off in HA until enabled, when the catalog marks the control enabled_default False (protected controls)
+    if not m.get("enabled_default", True):
+        return schema.extend({cv.Optional("disabled_by_default", default=True): cv.boolean})
+    return schema
+
+
+def _catalog_button(m):
+    return _named(m["name"], _enabled(button.button_schema(SpProButton, **_schema_kw(m)), m))
+
+
 BUTTONS_SCHEMA = cv.Schema({
-    cv.Optional("generator"): _named(BUTTON_NAMES["generator"], button.button_schema(SpProButton, icon="mdi:engine")),
-    cv.Optional("silence"): _named(BUTTON_NAMES["silence"], button.button_schema(SpProButton, icon="mdi:volume-off")),
+    cv.Optional("generator"): _catalog_button(_BTN_META["generator"]),
+    cv.Optional("silence"):   _catalog_button(_BTN_META["silence"]),
     # identify: flash the SP PRO's front panel LEDs to locate it (benign momentary write, no passcode)
-    cv.Optional("identify"): _named(BUTTON_NAMES["identify"], button.button_schema(SpProButton, icon="mdi:led-on")),
-    # ON <-> IDLE cuts the AC output: off in HA until enabled, and two presses within 30 s
-    cv.Optional("on_idle"): _named(BUTTON_NAMES["on_idle"], button.button_schema(SpProButton, icon="mdi:power", entity_category=ENTITY_CATEGORY_CONFIG)
-    .extend({cv.Optional("disabled_by_default", default=True): cv.boolean})),
+    cv.Optional("identify"):  _catalog_button(_BTN_META["identify"]),
+    # ON <-> IDLE cuts the AC output: the catalog marks it enabled_default False (off in HA until enabled)
+    cv.Optional("on_idle"):   _catalog_button(_BTN_META["on_idle"]),
 })
 
 
@@ -355,16 +380,16 @@ def _no_restore(config):
     return config
 
 
+def _catalog_switch(m):
+    s = _enabled(switch.switch_schema(SpProSwitch, default_restore_mode="DISABLED", **_schema_kw(m)), m)
+    return _named(m["name"], cv.All(s, _no_restore))
+
+
 CONTROLS_SCHEMA = cv.Schema({
-    cv.Optional("generator"): _named(CONTROL_NAMES["generator"], cv.All(switch.switch_schema(SpProSwitch, icon="mdi:engine",
-                                                          default_restore_mode="DISABLED"), _no_restore)),
-    # IDLE cuts the AC output: off in HA until enabled, and turning off takes two requests within 30 s
-    cv.Optional("output"): _named(CONTROL_NAMES["output"], cv.All(switch.switch_schema(SpProSwitch, icon="mdi:power",
-                                                       entity_category=ENTITY_CATEGORY_CONFIG,
-                                                       default_restore_mode="DISABLED")
-                                  .extend({cv.Optional("disabled_by_default", default=True): cv.boolean}),
-                                  _no_restore)),
-    cv.Optional("equalise"): _named(CONTROL_NAMES["equalise"], button.button_schema(SpProButton, icon="mdi:battery-sync")),
+    cv.Optional("generator"): _catalog_switch(_CTL_META["generator"]),
+    # IDLE cuts the AC output: the catalog marks it enabled_default False (off in HA until enabled)
+    cv.Optional("output"):    _catalog_switch(_CTL_META["output"]),
+    cv.Optional("equalise"):  _catalog_button(_CTL_META["equalise"]),
 })
 
 

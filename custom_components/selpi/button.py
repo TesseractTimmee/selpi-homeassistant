@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import SelpiError
 from .coordinator import SelpiConfigEntry
-from .entity import SelpiEntity
+from .entity import SelpiEntity, classify
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SelpiConfigEntry,
@@ -62,13 +62,13 @@ class SelpiOnButton(SelpiEntity, ButtonEntity):
     within 30 s"); the second press within 30 s acts. The app also refuses it without confirm=outage."""
 
     # A control, not device configuration: shown in the device's Controls (not Configuration). It stays safe by
-    # being disabled by default and needing a second press within 30 s to act.
-    _attr_entity_registry_enabled_default = False
-    _attr_icon = "mdi:power"
+    # being disabled by default (classification from the catalog) and needing a second press within 30 s to act.
 
     def __init__(self, entry: SelpiConfigEntry) -> None:
         super().__init__(entry, "panel_on")
-        self._attr_name = meta(entry, "buttons", "on").get("name") or "Inverter ON/IDLE"
+        m = meta(entry, "buttons", "on")
+        self._attr_name = m.get("name") or "On"
+        classify(self, m, enabled_default=False)
         self._client = entry.runtime_data.client
         self._asked_at = 0.0
 
@@ -97,7 +97,7 @@ class SelpiPanelButton(SelpiEntity, ButtonEntity):
         self._button = button
         m = meta(entry, "buttons", button)
         self._attr_name = m.get("name") or button.replace("_", " ").title()
-        self._attr_icon = m.get("icon")
+        classify(self, m)
         self._client = entry.runtime_data.client
 
     async def async_press(self) -> None:
@@ -112,11 +112,11 @@ class SelpiEqualiseButton(SelpiEntity, ButtonEntity):
     """Request an equalise charge: two long presses of the Generator button (SP PRO manual). The SP PRO
     equalises after the next full charge; Days to Equalise / Days Since Equalise show the outcome."""
 
-    _attr_icon = "mdi:battery-sync"
-
     def __init__(self, entry: SelpiConfigEntry) -> None:
         super().__init__(entry, "control_equalise")
-        self._attr_name = meta(entry, "controls", "equalise").get("name") or "Request equalise"
+        m = meta(entry, "controls", "equalise")
+        self._attr_name = m.get("name") or "Equalise"
+        classify(self, m)
         self._client = entry.runtime_data.client
 
     async def async_press(self) -> None:
@@ -132,11 +132,11 @@ class SelpiIdentifyButton(SelpiEntity, ButtonEntity):
     Powerchain it re-addresses to the unit, flashes, and restores the link. A benign momentary action: no
     installer passcode and it changes no configuration, so it works ahead of settings write-enablement."""
 
-    _attr_icon = "mdi:led-on"
-
     def __init__(self, entry: SelpiConfigEntry, unit) -> None:
         super().__init__(entry, "identify", unit=unit)
-        self._attr_name = meta(entry, "identify").get("name") or "Identify"
+        m = meta(entry, "identify")
+        self._attr_name = m.get("name") or "Identify"
+        classify(self, m)
         self._unit = unit
         self._client = entry.runtime_data.client
 
