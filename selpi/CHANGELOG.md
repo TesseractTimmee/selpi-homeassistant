@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- **Controls and buttons are classified from one shared source.** Each control's Home Assistant category (**Controls** vs **Configuration**) and its enabled-by-default state now come from the shared catalog (`field_meta` `category` / `enabled_default`), served over the add-on API and mirrored into the ESP firmware, through a `classify()` helper in the integration — so a control is classified identically whether it comes from the integration or the ESP.
+- **Fix:** the ESP firmware showed the **Inverter output** switch and the **Inverter ON/IDLE** button under **Configuration** instead of Controls, and did not disable the generator *switch* by default (the integration already did). Both now match the integration. No entity-id change; reflash the ESP / rebuild the add-on to apply — the output switch then moves to Controls on reconnect, no device-YAML edit needed.
+- **Docs:** field reference (FIELDS.md) regenerated (401 fields); the add-on/integration READMEs updated with current entity counts and the full control list; developing notes refreshed.
+
 ## 1.1.13
 - **Shunt energy is now `total`, not `total_increasing`.** A shunt's energy direction depends on its configured purpose (a *Solar* shunt charges and counts *down*; a *Load* shunt discharges and counts *up*), so `total_increasing` wrongly flagged a Solar shunt's steady decrease as meter resets — spamming warnings and corrupting long-term statistics. The shunt kWh accumulators now use the bidirectional `total` state class (matching the `net` meters). Load/grid/inverter energy totals are unchanged. Reflash the ESP / rebuild the add-on to apply.
 
