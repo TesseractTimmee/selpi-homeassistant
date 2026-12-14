@@ -39,7 +39,10 @@ and publishes sensors to Home Assistant through the ESPHome API. No Modbus, no M
   caveat — it is an ordinary state toggle — but is likewise disabled by default because switching to IDLE cuts AC output.
 - Entities: the default field set (61: powers, voltages, SoC, temperatures, today's + lifetime energies, status
   texts, digital inputs 1–4), plus Link status / Unit versions / Link errors — the same default set as the HA
-  integration. Add others with `fields:` (keys from `selpi live --list`), each a key or
+  integration. (**Link errors** counts genuine faults only — a garbled reply, a multiphase discovery timeout, or a
+  login that times out, shown as *login failed: no reply*. Routine session re-logins — the SP PRO going briefly
+  silent when Select.Live takes the shared link, or the local session expiring periodically — are normal and are
+  **not** counted; **Link status** stays on *ok* through them.) Add others with `fields:` (keys from `selpi live --list`), each a key or
   `{key: ..., name: ..., <sensor options>}`. (An ESP can't hold the whole catalog as live sensors, so there is
   no "all fields" switch — list the ones you want.)
 - `fields:` **merges onto the default set** by default (`default: true`): an entry whose key is already default

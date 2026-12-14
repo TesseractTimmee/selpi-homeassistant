@@ -306,6 +306,7 @@ class SpPro : public PollingComponent, public uart::UARTDevice {
   size_t block_idx_{0};
   bool cycle_had_error_{false};
   bool versions_good_{false};
+  bool running_{false};               // true once a cycle has completed OK; gates the "logged in" status churn
 
   Step step_{Step::NONE};
   uint32_t sent_at_{0};

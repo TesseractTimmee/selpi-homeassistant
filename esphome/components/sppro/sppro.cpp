@@ -421,7 +421,11 @@ void SpPro::on_reply_() {
         this->port_ = 0;  // read it again for this session
 #endif
         ESP_LOGI(TAG, "logged in");
-        this->set_status_("logged in");
+        // Only announce "logged in" on a fresh or recovered connection. During routine session
+        // maintenance (periodic re-login) we are already running, so leave the status at "ok" rather than
+        // flapping ok -> logged in -> ok on every refresh.
+        if (!this->running_)
+          this->set_status_("logged in");
       } else {
         this->login_failed_("password rejected");
       }
@@ -829,24 +833,28 @@ void SpPro::on_clock_read_(const uint8_t *data) {
 void SpPro::on_timeout_() {
   Step step = this->step_;
   this->step_ = Step::NONE;
-  this->count_error_();
   ESP_LOGD(TAG, "no reply to %c 0x%" PRIx32 " (%u of %u bytes)", this->tx_[0], frame_address(this->tx_),
            (unsigned) this->rx_len_, (unsigned) this->reply_len_);
   switch (step) {
     case Step::POLL:
-      // the unit goes silent when the session isn't logged in: log in again, then retry the cycle
+      // Benign, NOT a link fault: the SP PRO goes silent whenever our session has lapsed, and the session
+      // lapsing is normal maintenance — the shared link is handed to Select.Live, and the local (USB)
+      // serial session also expires periodically and must be re-established. So we do not count this as an
+      // error and do not churn the status; we just re-login and retry the cycle, leaving the status at
+      // "ok". A genuine outage still surfaces: the following re-login will time out and be counted + shown
+      // in the default case below.
       this->logged_in_ = false;
       this->cycling_ = false;
       this->cycle_wanted_ = true;
-      this->set_status_("no reply");
       break;
     case Step::PROXY:
-      break;  // the client sees its own timeout
+      break;  // the client sees its own timeout (not our link's health)
     case Step::DISC_LIST:
     case Step::DISC_READDR:
     case Step::DISC_ROLE:
     case Step::READDRESS:
     case Step::READDRESS_VERIFY:
+      this->count_error_();        // genuine: multiphase discovery / re-address failed
       this->cycling_ = false;      // restart discovery + the cycle next time
       this->discovered_ = false;
       this->cycle_wanted_ = true;
@@ -854,7 +862,7 @@ void SpPro::on_timeout_() {
       break;
     case Step::CLOCK_READ:
     case Step::CLOCK_WRITE:
-      break;  // next interval
+      break;  // best-effort clock sync; try again next interval
 #ifdef USE_SPPRO_BUTTONS
     case Step::PORT_READ:
     case Step::BUTTON_WRITE:
@@ -864,12 +872,14 @@ void SpPro::on_timeout_() {
       break;
 #endif
     default:
+      this->count_error_();        // genuine: a login-sequence step timed out (cannot establish a session)
       this->login_failed_("no reply");
   }
 }
 
 void SpPro::login_failed_(const char *why) {
   this->logged_in_ = false;
+  this->running_ = false;  // a genuine fault: the next successful login should announce "logged in" again
   this->login_fail_count_++;
   uint32_t delay = 5000u << std::min<uint32_t>(this->login_fail_count_ - 1, 6);  // 5 s .. 320 s
   this->login_backoff_until_ = millis() + delay;
@@ -1011,6 +1021,7 @@ void SpPro::energy_save_(bool force) {
 
 void SpPro::finish_cycle_() {
   this->cycling_ = false;
+  this->running_ = true;   // a cycle completed: steady operation (suppresses the "logged in" status churn)
   this->energy_save_(false);
 #ifdef USE_SPPRO_CONTROLS
   this->publish_controls_();
