@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.3
+- **Fix (ESP): *Link errors* showed *unknown* after 1.2.2.** The counter was only published when an error was counted; with the 1.2.2 startup grace a clean boot counts none, so it was never published. It is now published as 0 at boot. ESP-component-only; **reflash the ESP to apply**. The app, add-on and integration are unchanged — version bumped in lockstep only.
+
 ## 1.2.2
 - **ESP: no link error is counted during the first 30 s after boot.** The first exchanges after a restart can fail while the link is still coming up (USB enumeration / the comms board waking), which left the *Link errors* counter at 1 after every boot. Those startup errors are still logged but no longer counted, so the counter starts at 0 and only reflects faults on an established link. ESP-component-only; **reflash the ESP to apply**. The app, add-on and integration are unchanged — their version is bumped in lockstep only (the add-on's `SELPI_REF`, left at v1.2.0 in 1.2.1, is realigned).
 

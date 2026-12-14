@@ -118,6 +118,8 @@ void SpPro::setup() {
 #endif
   this->energy_setup_();
   this->set_status_("connecting");
+  if (this->errors_sensor_ != nullptr)
+    this->errors_sensor_->publish_state(this->errors_);  // 0: otherwise unknown until the first counted error
 }
 
 void SpPro::dump_config() {
