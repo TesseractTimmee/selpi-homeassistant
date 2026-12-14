@@ -108,6 +108,8 @@ static uint32_t frame_address(const uint8_t *f) {
 static size_t request_len(const uint8_t *f) { return f[0] == 'Q' ? 8 : 8 + 2 * (f[1] + 1) + 2; }
 static size_t reply_len_for(const uint8_t *f) { return f[0] == 'Q' ? 8 + 2 * (f[1] + 1) + 2 : request_len(f); }
 
+static const uint32_t STARTUP_ERROR_GRACE_MS = 30000;  // see count_error_()
+
 void SpPro::setup() {
   this->login_backoff_until_ = millis() + 1000;  // let the link (USB enumeration / TCP) come up
 #ifdef USE_SPPRO_PROXY
@@ -162,6 +164,13 @@ void SpPro::set_status_(const std::string &s) {
 }
 
 void SpPro::count_error_() {
+  // Startup grace: the first exchanges after boot can fail while the link is still coming up (USB enumeration /
+  // the comms board waking, or a TCP peer connecting). Those are logged as usual but not counted, so the counter
+  // starts at 0 and only reflects faults on an established link.
+  if (millis() < STARTUP_ERROR_GRACE_MS) {
+    ESP_LOGD(TAG, "link error during startup grace, not counted");
+    return;
+  }
   this->errors_++;
   if (this->errors_sensor_ != nullptr)
     this->errors_sensor_->publish_state(this->errors_);

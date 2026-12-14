@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.2
+- **ESP: no link error is counted during the first 30 s after boot.** The first exchanges after a restart can fail while the link is still coming up (USB enumeration / the comms board waking), which left the *Link errors* counter at 1 after every boot. Those startup errors are still logged but no longer counted, so the counter starts at 0 and only reflects faults on an established link. ESP-component-only; **reflash the ESP to apply**. The app, add-on and integration are unchanged — their version is bumped in lockstep only (the add-on's `SELPI_REF`, left at v1.2.0 in 1.2.1, is realigned).
+
 ## 1.2.1
 - **Fix: the ESP link status no longer flaps, and routine session re-logins no longer count as link errors.** The SP PRO goes silent whenever the ESP's session lapses, which happens routinely — Select.Live grabbing the shared link, *and* the local USB serial session expiring periodically — so the ESP just logs in again. Previously every such refresh was counted as a link error and flipped the status **ok → logged in → ok**, inflating the *Link errors* counter and burying genuine faults. Now a routine re-login is treated as normal: it is not counted and *Link status* stays on **ok**. Genuine faults still surface and count — a garbled reply, a multiphase discovery timeout, or a login that times out (shown as *login failed: no reply*). ESP-component-only; **reflash the ESP to apply**. The app, add-on and integration are unchanged — their version is bumped in lockstep only.
 
