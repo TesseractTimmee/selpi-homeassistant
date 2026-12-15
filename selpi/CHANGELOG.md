@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.4
+- **Backups page: revert to a stored backup.** Each saved backup gets a *revert…* action. selpi reads the unit, lists every setting whose live value differs from that backup, and stages them as pending edits on the **Configuration** page — so you see exactly what will change, then write with the passcode through the normal checks (rule / send checks, out-of-range confirmation, single unlock session, before/after backups). Only the differing settings are written. Settings selpi keeps read-only (installer-only / factory, two-word, not on this unit, or not exactly reproducible from SP LINK's display units) are listed as *not reverted* with the reason. Needs configuration writes on (`allow_config_writes`). App-only; the integration and ESP are unchanged — version bumped in lockstep. Rebuild the add-on to apply.
+
 ## 1.2.3
 - **Fix (ESP): *Link errors* showed *unknown* after 1.2.2.** The counter was only published when an error was counted; with the 1.2.2 startup grace a clean boot counts none, so it was never published. It is now published as 0 at boot. ESP-component-only; **reflash the ESP to apply**. The app, add-on and integration are unchanged — version bumped in lockstep only.
 
