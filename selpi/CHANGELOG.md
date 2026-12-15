@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.6
+- **Configuration page: help on every field.** Each setting now has its own **ⓘ** (click to open, or hover) explaining what it does, what a percentage is a percentage *of*, and any cautions — in addition to the group help added in 1.2.5. Numbered copies (Solar Hybrid priorities, schedules) share their text. The settings search also matches help text, so e.g. *export* finds every export-related field. App-only; the integration and ESP are unchanged — version bumped in lockstep. Rebuild the add-on to apply.
+
 ## 1.2.5
 - **Configuration page: help for every settings group.** Each group on the add-on's Configuration page now has an **ⓘ** button that shows a short explanation of what the group does (e.g. how the charge stages hand over, what the Solar Hybrid priority limits override), with a page reference to Selectronic's SP LINK manual for the full description. Rows on the read-only Service Settings tab have per-setting help, including the AS/NZS 4777.2:2020 note on Anti Islanding Sensitivity. Groups the manual doesn't describe say so. App-only; the integration and ESP are unchanged — version bumped in lockstep. Rebuild the add-on to apply.
 
