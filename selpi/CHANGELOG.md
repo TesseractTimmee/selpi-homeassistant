@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.7
+- **Configuration page: shorter group help.** With help now on every field, the group **ⓘ** is kept only where a group benefits from a description (what it's for, rules spanning several fields, legacy / BMS-only / installer-only caveats), as one short line. Field help is unchanged. App-only; the integration and ESP are unchanged — version bumped in lockstep. Rebuild the add-on to apply.
+
 ## 1.2.6
 - **Configuration page: help on every field.** Each setting now has its own **ⓘ** (click to open, or hover) explaining what it does, what a percentage is a percentage *of*, and any cautions — in addition to the group help added in 1.2.5. Numbered copies (Solar Hybrid priorities, schedules) share their text. The settings search also matches help text, so e.g. *export* finds every export-related field. App-only; the integration and ESP are unchanged — version bumped in lockstep. Rebuild the add-on to apply.
 
