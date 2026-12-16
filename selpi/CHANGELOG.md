@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.8
+- **Fix: AC solar power spikes (~30 kW).** The AC-coupled solar power fields (total and per-inverter Now/Tech Data power, peaks) read their register as unsigned. When the unit briefly reports a tiny negative value, that read as a ~30 kW spike — visible in history and long-term statistics (max). They now read as signed and take the magnitude, so those moments read ~0 kW. Affects the app, the integration and the ESP: rebuild the add-on and reflash the ESP.
+
 ## 1.2.7
 - **Configuration page: shorter group help.** With help now on every field, the group **ⓘ** is kept only where a group benefits from a description (what it's for, rules spanning several fields, legacy / BMS-only / installer-only caveats), as one short line. Field help is unchanged. App-only; the integration and ESP are unchanged — version bumped in lockstep. Rebuild the add-on to apply.
 
