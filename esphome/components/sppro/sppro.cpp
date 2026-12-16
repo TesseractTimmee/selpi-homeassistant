@@ -147,8 +147,9 @@ void SpPro::dump_config() {
     ESP_LOGCONFIG(TAG, "  May write: %u.%u.%u.%u/%d", (unsigned) (e.addr & 0xff), (unsigned) ((e.addr >> 8) & 0xff),
                   (unsigned) ((e.addr >> 16) & 0xff), (unsigned) (e.addr >> 24), __builtin_popcount(e.mask));
   }
-  if (this->write_allow_.size() == 0)
+  if (this->write_allow_.size() == 0) {
     ESP_LOGCONFIG(TAG, "  May write: nobody (login frames only)");
+  }
 #endif
 #endif
   LOG_UPDATE_INTERVAL(this);
@@ -926,7 +927,7 @@ void SpPro::publish_unit_(Unit &u) {
     this->mem_.missing = false;
     double v = f.f(this->mem_);
     if (!this->mem_.missing && std::isfinite(v)) {
-      ESP_LOGV(TAG, "  %s = %.4f", f.sensor->get_name().c_str(), v);
+      ESP_LOGV(TAG, "  %s = %.4f", LOG_STR_ARG(f.sensor->get_log_name()), v);
       f.sensor->publish_state(static_cast<float>(v));
     }
   }
@@ -966,11 +967,11 @@ void SpPro::publish_system_() {
   for (auto &sf : this->system_) {
     if (sf.agg == Agg::SUM) {
       if (!sf.any_missing && sf.count > 0) {  // all units reported: a real total (else leave unavailable)
-        ESP_LOGV(TAG, "  System %s = %.4f (sum of %d)", sf.sensor->get_name().c_str(), sf.acc, sf.count);
+        ESP_LOGV(TAG, "  System %s = %.4f (sum of %d)", LOG_STR_ARG(sf.sensor->get_log_name()), sf.acc, sf.count);
         sf.sensor->publish_state(static_cast<float>(sf.acc));
       }
     } else if (sf.count > 0) {              // average over whoever reported
-      ESP_LOGV(TAG, "  System %s = %.4f (avg of %d)", sf.sensor->get_name().c_str(), sf.acc / sf.count, sf.count);
+      ESP_LOGV(TAG, "  System %s = %.4f (avg of %d)", LOG_STR_ARG(sf.sensor->get_log_name()), sf.acc / sf.count, sf.count);
       sf.sensor->publish_state(static_cast<float>(sf.acc / sf.count));
     }
   }
@@ -980,10 +981,32 @@ void SpPro::energy_setup_() {
   for (auto &u : this->units_)
     for (auto &a : u.accs) {
       this->has_accumulators_ = true;
-      // one flash slot per sensor, keyed by its stable object-id hash (survives reflash of unrelated config)
-      a.pref = global_preferences->make_preference<double>(a.sensor->get_object_id_hash());
+      // one flash slot per sensor, keyed by the entity (survives reflash of unrelated config)
       double t = 0;
-      if (a.pref.load(&t) && std::isfinite(t) && t >= 0)
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+      a.pref = a.sensor->make_entity_preference<double>();
+      bool have = a.pref.load(&t);
+#if ESPHOME_VERSION_CODE < VERSION_CODE(2027, 6, 0)
+      if (!have) {
+        // First boot on the entity key: carry the total over from the legacy object-id-hash key that
+        // firmware before ESPHome 2026.12 used (get_object_id_hash() is removed in 2027.6).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+        auto legacy = global_preferences->make_preference<double>(a.sensor->get_object_id_hash());
+#pragma GCC diagnostic pop
+        if (legacy.load(&t) && std::isfinite(t) && t >= 0) {
+          have = a.pref.save(&t);
+          ESP_LOGI(TAG, "Energy total '%s' = %.3f moved to the entity preference key%s", LOG_STR_ARG(a.sensor->get_log_name()), t,
+                   have ? "" : " (save FAILED)");
+          have = true;
+        }
+      }
+#endif
+#else
+      a.pref = global_preferences->make_preference<double>(a.sensor->get_object_id_hash());
+      bool have = a.pref.load(&t);
+#endif
+      if (have && std::isfinite(t) && t >= 0)
         a.total = t;                         // resume the lifetime total; prev re-seeds on the first poll
       a.next_save = millis() + a.save_ms;
       a.sensor->publish_state(static_cast<float>(a.total));   // show the restored total before the first read

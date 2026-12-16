@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.9
+- **ESP: builds on ESPHome 2026.12.** The ESP component failed to compile on ESPHome 2026.12 (a socket API change in the proxy listener); it now builds on both 2026.11 and 2026.12. The energy totals (lifetime kWh counters) are now stored under ESPHome's new per-entity preference key; on the first boot after updating, each total is copied over from the old key automatically (the log shows *Energy total … moved*), so no counter restarts. Note: ESPHome 2026.12 erases stored preferences if you later flash an older ESPHome version, so treat the update as one-way.
+- **ESP: display driver.** The example LCD config (`esphome/includes/display.yaml`) moves from the deprecated `st7789v` platform (removed in ESPHome 2027.5) to `mipi_spi`, with the same colour, inversion, SPI speed and rotation.
+- **Note on 1.2.8:** the signed-read change in 1.2.8 is correct but did not stop the occasional ~30 kW AC solar power spikes; they come from a different cause, still being investigated.
+- ESP-component-only; **reflash the ESP to apply**. The app, add-on and integration are unchanged — version bumped in lockstep only.
+
 ## 1.2.8
 - **Fix: AC solar power spikes (~30 kW).** The AC-coupled solar power fields (total and per-inverter Now/Tech Data power, peaks) read their register as unsigned. When the unit briefly reports a tiny negative value, that read as a ~30 kW spike — visible in history and long-term statistics (max). They now read as signed and take the magnitude, so those moments read ~0 kW. Affects the app, the integration and the ESP: rebuild the add-on and reflash the ESP.
 

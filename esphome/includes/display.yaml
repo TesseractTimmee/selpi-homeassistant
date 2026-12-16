@@ -132,13 +132,20 @@ color:
   - { id: c_gold,   hex: "E6C81E" }
 
 display:
-  - platform: st7789v
+  # mipi_spi (st7789v is removed in ESPHome 2027.5). Matches what the old st7789v driver sent: colour inversion on,
+  # BGR order, 20 MHz SPI, 16-bit frame buffer. The panel is 240x240 at offset 0 in the controller's 240x320 memory;
+  # the model pads the unused 80 rows so rotation lands on the visible area.
+  - platform: mipi_spi
     id: lcd
-    model: Custom
-    height: 240
-    width: 240
-    offset_height: 0
-    offset_width: 0
+    model: ST7789V
+    dimensions:
+      width: 240
+      height: 240
+      offset_width: 0
+      offset_height: 0
+    invert_colors: true
+    color_order: bgr
+    data_rate: 20MHz
     cs_pin: GPIO5
     dc_pin: GPIO4
     reset_pin: GPIO8

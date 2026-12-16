@@ -3,6 +3,7 @@
 #include "esphome/core/component.h"
 #include "esphome/core/defines.h"
 #include "esphome/core/preferences.h"
+#include "esphome/core/version.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
@@ -35,8 +36,13 @@ class PeerListener : public socket::TcpListener {
  public:
   void poll(socket::TcpClientLink &link, bool may_accept, uint32_t *peer) {
     if (this->listen_ == nullptr) {
-      if (!link.in_backoff())
+      if (!link.in_backoff()) {
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+        this->try_listen_(link, 1);  // 2026.12 takes the backlog; 1 = one client at a time, as before
+#else
         this->try_listen_(link);
+#endif
+      }
       return;
     }
     if (may_accept && !link.connected() && this->listen_->ready())
