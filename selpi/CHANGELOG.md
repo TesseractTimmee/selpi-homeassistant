@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.10
+- **Fix: a failed configuration write could leave the SP PRO "busy".** If the link dropped (or the write was refused) part-way through a write, selpi stopped relocking at the first failed step, which could leave the unit in download mode — after that every write failed with *SP PRO busy or already unlocked*. Every relock step is now attempted on its own (retried on a fresh connection), and if any still fails, the next write finishes the relock first. A new `selpi config relock --yes` command clears it by hand. App-only; the integration and ESP are unchanged — version bumped in lockstep. Rebuild the add-on to apply.
+
 ## 1.2.9
 - **ESP: builds on ESPHome 2026.12.** The ESP component failed to compile on ESPHome 2026.12 (a socket API change in the proxy listener); it now builds on both 2026.11 and 2026.12. The energy totals (lifetime kWh counters) are now stored under ESPHome's new per-entity preference key; on the first boot after updating, each total is copied over from the old key automatically (the log shows *Energy total … moved*), so no counter restarts. Note: ESPHome 2026.12 erases stored preferences if you later flash an older ESPHome version, so treat the update as one-way.
 - **ESP: display driver.** The example LCD config (`esphome/includes/display.yaml`) moves from the deprecated `st7789v` platform (removed in ESPHome 2027.5) to `mipi_spi`, with the same colour, inversion, SPI speed and rotation.
