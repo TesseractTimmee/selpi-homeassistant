@@ -292,6 +292,10 @@ void SpPro::next_own_request_() {
       return;
     }
     this->publish_unit_(u);        // this unit's blocks are all in: publish it and fold into the system totals
+#ifdef USE_SPPRO_CONTROLS
+    if (this->unit_idx_ == 0)
+      this->publish_controls_();   // the first unit's words, before the blocks are invalidated below
+#endif
     this->accumulate_system_();
     this->unit_idx_++;
     this->block_idx_ = 0;
@@ -1057,9 +1061,6 @@ void SpPro::finish_cycle_() {
   this->cycling_ = false;
   this->running_ = true;   // a cycle completed: steady operation (suppresses the "logged in" status churn)
   this->energy_save_(false);
-#ifdef USE_SPPRO_CONTROLS
-  this->publish_controls_();
-#endif
   if (!this->versions_ok_() && !this->allow_mismatch_)
     this->set_status_("version mismatch: " + this->versions_text_);
   else

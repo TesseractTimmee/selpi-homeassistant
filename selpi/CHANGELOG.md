@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.11
+- **Fix (ESP): the *Generator* and *Inverter output* switches always showed off.** Since multi-inverter support was added, the ESP cleared its readings just before updating these switches, so they never followed the unit. They now show the unit's own state again. On a multi-inverter system they follow the first inverter in the list, normally the manager. ESP-component-only; **reflash the ESP to apply**. The app, add-on and integration are unchanged — version bumped in lockstep only.
+
 ## 1.2.10
 - **Fix: a failed configuration write could leave the SP PRO "busy".** If the link dropped (or the write was refused) part-way through a write, selpi stopped relocking at the first failed step, which could leave the unit in download mode — after that every write failed with *SP PRO busy or already unlocked*. Every relock step is now attempted on its own (retried on a fresh connection), and if any still fails, the next write finishes the relock first. A new `selpi config relock --yes` command clears it by hand. App-only; the integration and ESP are unchanged — version bumped in lockstep. Rebuild the add-on to apply.
 
